@@ -1,7 +1,6 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './app/App';
-import { IconSetContext, readStoredIconSet } from './components/icons/icon-set';
 import { Spinner } from './components/ui/Spinner';
 import { ToastProvider } from './components/ui/ToastProvider';
 import './styles/fonts';
@@ -27,15 +26,13 @@ createRoot(root).render(
   <StrictMode>
     <ThemeProvider>
       <ToastProvider>
-        <IconSetContext.Provider value={readStoredIconSet()}>
-          {isDevUi ? (
-            <Suspense fallback={<Spinner label />}>
-              <DevUiPage />
-            </Suspense>
-          ) : (
-            <App />
-          )}
-        </IconSetContext.Provider>
+        {isDevUi ? (
+          <Suspense fallback={<Spinner label />}>
+            <DevUiPage />
+          </Suspense>
+        ) : (
+          <App />
+        )}
       </ToastProvider>
     </ThemeProvider>
   </StrictMode>,

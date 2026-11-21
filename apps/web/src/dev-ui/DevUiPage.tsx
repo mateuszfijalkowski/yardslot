@@ -2,12 +2,6 @@ import { AppointmentStatus, OccupancyLevel } from '@yardslot/shared';
 import { useMemo, useState } from 'react';
 import { type CalendarView, YardCalendar } from '../components/calendar/YardCalendar';
 import { Icon } from '../components/icons/Icon';
-import {
-  type IconSet,
-  IconSetContext,
-  readStoredIconSet,
-  storeIconSet,
-} from '../components/icons/icon-set';
 import { ICON_NAMES } from '../components/icons/names';
 import { Badge, OccupancyBadge, StatusBadge } from '../components/ui/Badge';
 import { Button, IconButton } from '../components/ui/Button';
@@ -43,76 +37,58 @@ const formatDate = (d: Date) =>
  */
 export function DevUiPage() {
   const { mode, setMode } = useTheme();
-  const [iconSet, setIconSet] = useState<IconSet>(readStoredIconSet);
-
-  const changeIconSet = (set: IconSet) => {
-    storeIconSet(set);
-    setIconSet(set);
-  };
-
   return (
-    <IconSetContext.Provider value={iconSet}>
-      <div className={styles.page}>
-        <header className={styles.header}>
-          <div className={styles.brand}>
-            <span className={styles.logo} aria-hidden="true">
-              <Icon name="barrier" size={28} />
-            </span>
-            <div>
-              <h1 className={styles.title}>
-                {pl.app.name} · {t.title}
-              </h1>
-              <p className={styles.subtitle}>{t.subtitle}</p>
-            </div>
+    <div className={styles.page}>
+      <header className={styles.header}>
+        <div className={styles.brand}>
+          <span className={styles.logo} aria-hidden="true">
+            <Icon name="barrier" size={28} />
+          </span>
+          <div>
+            <h1 className={styles.title}>
+              {pl.app.name} · {t.title}
+            </h1>
+            <p className={styles.subtitle}>{t.subtitle}</p>
           </div>
-          <div className={styles.switches}>
-            <SegmentedControl<ThemeMode>
-              legend={pl.theme.label}
-              value={mode}
-              onChange={setMode}
-              compactOnMobile
-              options={[
-                { value: 'system', label: pl.theme.system, icon: 'monitor' },
-                { value: 'light', label: pl.theme.light, icon: 'sun' },
-                { value: 'dark', label: pl.theme.dark, icon: 'moon' },
-              ]}
-            />
-            <SegmentedControl<IconSet>
-              legend={t.iconSet}
-              value={iconSet}
-              onChange={changeIconSet}
-              options={[
-                { value: 'lucide', label: t.iconSetLucide },
-                { value: 'sygnal', label: t.iconSetSygnal },
-              ]}
-            />
-          </div>
-        </header>
+        </div>
+        <div className={styles.switches}>
+          <SegmentedControl<ThemeMode>
+            legend={pl.theme.label}
+            value={mode}
+            onChange={setMode}
+            compactOnMobile
+            options={[
+              { value: 'system', label: pl.theme.system, icon: 'monitor' },
+              { value: 'light', label: pl.theme.light, icon: 'sun' },
+              { value: 'dark', label: pl.theme.dark, icon: 'moon' },
+            ]}
+          />
+        </div>
+      </header>
 
-        <nav className={styles.toc} aria-label={t.toc}>
-          {SECTION_IDS.map((id) => (
-            <a key={id} href={`#${id}`}>
-              {t.sections[id]}
-            </a>
-          ))}
-        </nav>
+      <nav className={styles.toc} aria-label={t.toc}>
+        {SECTION_IDS.map((id) => (
+          <a key={id} href={`#${id}`}>
+            {t.sections[id]}
+          </a>
+        ))}
+      </nav>
 
-        <main className={styles.main}>
-          <ColorsSection />
-          <TypographySection />
-          <IconsSection />
-          <ButtonsSection />
-          <FormsSection />
-          <StatusesSection />
-          <FeedbackSection />
-          <TableSection />
-          <DialogsSection />
-          <StatesSection />
-          <CalendarSection />
-          <GateSection />
-        </main>
-      </div>
-    </IconSetContext.Provider>
+      <main className={styles.main}>
+        <ColorsSection />
+        <TypographySection />
+        <IconsSection />
+        <ButtonsSection />
+        <FormsSection />
+        <StatusesSection />
+        <FeedbackSection />
+        <TableSection />
+        <DialogsSection />
+        <StatesSection />
+        <CalendarSection />
+        <GateSection />
+      </main>
+    </div>
   );
 }
 
@@ -182,14 +158,7 @@ function IconsSection() {
       <ul className={styles.iconGrid}>
         {ICON_NAMES.map((name) => (
           <li key={name} className={styles.iconCell}>
-            <span className={styles.iconPair}>
-              <span title="A: lucide">
-                <Icon name={name} size={28} set="lucide" />
-              </span>
-              <span title="B: Sygnał">
-                <Icon name={name} size={28} set="sygnal" />
-              </span>
-            </span>
+            <Icon name={name} size={28} />
             <code>{name}</code>
           </li>
         ))}

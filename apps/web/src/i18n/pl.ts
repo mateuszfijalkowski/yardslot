@@ -93,14 +93,11 @@ export const pl = {
   devUi: {
     title: 'Design system',
     subtitle: 'Kierunek „Sygnał” – podgląd komponentów w obu motywach',
-    iconSet: 'Zestaw ikon',
-    iconSetLucide: 'A: lucide',
-    iconSetSygnal: 'B: własny „Sygnał”',
     toc: 'Spis sekcji',
     sections: {
       colors: 'Kolory',
       typography: 'Typografia',
-      icons: 'Ikony – porównanie zestawów',
+      icons: 'Ikony (lucide-react)',
       buttons: 'Przyciski',
       forms: 'Formularze',
       statuses: 'Statusy i zajętość',
@@ -114,7 +111,7 @@ export const pl = {
     contrastNote:
       'Każda para kolorów spełnia WCAG 2.2 AA (tekst ≥ 4,5:1, elementy ≥ 3:1) – sprawdza to CI.',
     iconsNote:
-      'A – lucide-react (ISC): zaokrąglone zakończenia, styl uniwersalny. B – własny zestaw: kwadratowe zakończenia i ostre narożniki, komunikaty w kształtach znaków drogowych. Przełącznik u góry zmienia ikony na całej stronie.',
+      'Zestaw lucide-react (licencja ISC) – wybrany w E2a. Ikona nigdy nie jest jedynym nośnikiem znaczenia: obok jest zawsze tekst.',
   },
 } as const;
 

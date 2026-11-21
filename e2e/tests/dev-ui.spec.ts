@@ -64,7 +64,7 @@ test('okno modalne: fokus w środku, Esc zamyka, fokus wraca do przycisku', asyn
   await expect(opener).toBeFocused();
 });
 
-test('przełączniki motywu i zestawu ikon', async ({ page }) => {
+test('przełącznik motywu', async ({ page }) => {
   await page.goto('/dev/ui');
   // Klik w segment (etykietę) – tak jak użytkownik; na telefonie tekst bywa ukryty wizualnie.
   const segment = (name: string | RegExp) =>
@@ -74,10 +74,4 @@ test('przełączniki motywu i zestawu ikon', async ({ page }) => {
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
   await segment('Systemowy').click();
   await expect(page.locator('html')).not.toHaveAttribute('data-theme');
-
-  await segment(/własny/).click();
-  await expect(page.locator('#buttons svg[data-icon="check"]').first()).toHaveAttribute(
-    'stroke-linecap',
-    'square',
-  );
 });
