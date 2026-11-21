@@ -1,0 +1,124 @@
+@use 'mixins' as *;
+
+.stack {
+  display: grid;
+  gap: var(--space-6);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-bottom: var(--space-4);
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+
+  @include until($bp-tablet) {
+    > * {
+      flex: 1 1 40%;
+    }
+  }
+}
+
+.sectionTitle {
+  margin-bottom: var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: 700;
+}
+
+.dl {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+
+  div {
+    display: grid;
+    gap: var(--space-1);
+
+    @include from($bp-tablet) {
+      grid-template-columns: 150px 1fr;
+    }
+  }
+
+  dt {
+    color: var(--color-muted);
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.mono {
+  @include mono;
+}
+
+.vins {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  @include mono;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.timeline {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+
+  li {
+    padding-left: var(--space-3);
+    border-left: 3px solid var(--color-border-subtle);
+  }
+}
+
+.meta {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.eventLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.reason {
+  font-style: italic;
+}
+
+.noteForm {
+  display: grid;
+  gap: var(--space-2);
+  justify-items: start;
+}
+
+.editGrid {
+  display: grid;
+  gap: var(--space-4);
+
+  @include from($bp-tablet) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.wide {
+  @include from($bp-tablet) {
+    grid-column: 1 / -1;
+  }
+}
+
+.suggestions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
