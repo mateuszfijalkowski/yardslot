@@ -1,0 +1,170 @@
+@use 'mixins' as *;
+
+// Paleta motywu „classic” FullCalendar 7 podpięta pod tokeny Sygnału (zamiast palette.css),
+// więc kalendarz sam przełącza się z motywem jasnym/ciemnym.
+.calendar {
+  --fc-classic-button: var(--color-surface);
+  --fc-classic-button-border: var(--color-border);
+  --fc-classic-button-strong: var(--color-surface2);
+  --fc-classic-button-strong-border: var(--color-border);
+  --fc-classic-button-outline: var(--color-focus);
+  --fc-classic-button-foreground: var(--color-text);
+  --fc-classic-primary: var(--color-primary);
+  --fc-classic-primary-foreground: var(--color-on-primary);
+  --fc-classic-event: var(--color-info-bg);
+  --fc-classic-event-contrast: var(--color-info-text);
+  --fc-classic-background-event: var(--color-neutral-solid);
+  --fc-classic-background-event-opacity: 18%;
+  --fc-classic-background-event-foreground-opacity: 60%;
+  --fc-classic-highlight: color-mix(in srgb, var(--color-focus) 18%, transparent);
+  --fc-classic-today: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  --fc-classic-now: var(--color-danger-solid);
+  --fc-classic-small-dot-width: 8px;
+  --fc-classic-large-dot-width: 10px;
+  --fc-classic-background: var(--color-surface);
+  --fc-classic-faint: color-mix(in srgb, var(--color-text) 4%, transparent);
+  --fc-classic-muted: color-mix(in srgb, var(--color-text) 8%, transparent);
+  --fc-classic-strong: color-mix(in srgb, var(--color-text) 14%, transparent);
+  --fc-classic-foreground: var(--color-text);
+  --fc-classic-faint-foreground: var(--color-muted);
+  --fc-classic-muted-foreground: var(--color-muted);
+  --fc-classic-border: var(--color-border-subtle);
+  --fc-classic-strong-border: var(--color-border);
+
+  display: grid;
+  gap: var(--space-3);
+  min-width: 0;
+  font-family: var(--font-ui);
+
+  @include tabular;
+
+  // Nagłówki dni i godzin – krój nagłówkowy, jak oznakowanie.
+  :global(.fc) {
+    font-size: var(--text-sm);
+  }
+}
+
+.toolbar {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  grid-template-areas:
+    'nav title'
+    'views views';
+  align-items: center;
+  gap: var(--space-3);
+
+  @include from($bp-tablet) {
+    grid-template-columns: auto 1fr auto;
+    grid-template-areas: 'nav title views';
+  }
+}
+
+.nav {
+  grid-area: nav;
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.today {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font-weight: 600;
+  cursor: pointer;
+
+  &:hover {
+    background: var(--color-surface2);
+  }
+}
+
+.title {
+  grid-area: title;
+
+  @include display-text(var(--text-xl));
+
+  text-align: right;
+
+  @include from($bp-tablet) {
+    text-align: center;
+  }
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+.toolbar > fieldset {
+  grid-area: views;
+}
+
+// Zdarzenia: ton statusu (tło + pasek + tekst) – kolor nigdy nie jest jedynym nośnikiem (ikona z etykietą).
+.event {
+  border-radius: var(--radius-sm) !important;
+  border: 0 !important;
+  border-left: 4px solid var(--event-solid) !important;
+  background: var(--event-bg) !important;
+  color: var(--event-text) !important;
+  overflow: hidden;
+}
+
+@each $tone in success, warning, danger, neutral, info {
+  .#{$tone} {
+    --event-bg: var(--color-#{$tone}-bg);
+    --event-text: var(--color-#{$tone}-text);
+    --event-solid: var(--color-#{$tone}-solid);
+  }
+}
+
+.eventInner {
+  color: var(--event-text);
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-width: 0;
+  padding: 1px var(--space-1);
+  font-size: var(--text-xs);
+  line-height: 1.3;
+
+  svg {
+    flex: none;
+  }
+}
+
+.eventTime {
+  font-weight: 700;
+  white-space: nowrap;
+}
+
+.eventTitle {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+
+  @include mono;
+}
+
+.dayTop {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1);
+  width: 100%;
+  padding: 2px var(--space-1);
+  font-weight: 600;
+}
+
+.dayBadge {
+  font-size: var(--text-xs);
+  padding: 0 var(--space-1);
+
+  @include until($bp-tablet) {
+    // Na telefonie sama ikona (etykieta dostępna dla czytników ekranu).
+    > span {
+      @include visually-hidden;
+    }
+  }
+}
