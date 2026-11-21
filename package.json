@@ -1,0 +1,46 @@
+{
+  "name": "yardslot",
+  "version": "0.1.0",
+  "private": true,
+  "description": "YardSlot – interaktywny kalendarz awizacji przewoźników na plac postojowy",
+  "packageManager": "pnpm@12.21.0",
+  "engines": {
+    "node": ">=26.0.0",
+    "pnpm": ">=12.21.0"
+  },
+  "type": "module",
+  "scripts": {
+    "doctor": "node scripts/check-env.mjs",
+    "dev": "pnpm --filter @yardslot/shared build && pnpm --parallel --filter @yardslot/api --filter @yardslot/web --filter @yardslot/shared dev",
+    "build": "pnpm -r build",
+    "lint": "eslint . --max-warnings=0",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "pnpm --filter @yardslot/shared build && pnpm -r typecheck",
+    "test": "pnpm --filter @yardslot/shared build && pnpm -r --filter !@yardslot/e2e test",
+    "test:cov": "pnpm --filter @yardslot/shared build && pnpm -r --filter !@yardslot/e2e test:cov",
+    "test:e2e:api": "pnpm --filter @yardslot/api test:e2e",
+    "test:e2e": "pnpm --filter @yardslot/e2e test",
+    "infra:up": "docker compose up -d",
+    "infra:down": "docker compose down",
+    "infra:logs": "docker compose logs -f",
+    "prepare": "husky"
+  },
+  "devDependencies": {
+    "@commitlint/cli": "21.2.4",
+    "@commitlint/config-conventional": "21.2.4",
+    "@eslint/js": "10.0.1",
+    "@types/node": "26.6.6",
+    "eslint": "10.15.0",
+    "eslint-config-prettier": "10.1.8",
+    "eslint-plugin-react-hooks": "7.1.1",
+    "eslint-plugin-react-refresh": "0.5.8",
+    "globals": "17.14.0",
+    "husky": "9.1.7",
+    "lint-staged": "17.6.1",
+    "prettier": "3.10.1",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.73.0"
+  }
+}

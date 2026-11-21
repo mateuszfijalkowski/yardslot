@@ -1,0 +1,13 @@
+packages:
+  - apps/*
+  - packages/*
+  - e2e
+
+# Wspólne wersje zależności używanych w kilku pakietach (w package.json: "catalog:").
+catalog:
+  typescript: 6.0.3
+  '@types/node': 26.6.6
+  zod: 4.6.7
+  vitest: 5.1.1
+  '@vitest/coverage-v8': 5.1.1
+  vite: 8.3.8
