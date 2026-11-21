@@ -1,0 +1,66 @@
+// WYGENEROWANE – nie edytuj ręcznie. Źródło: tokens/sygnal.json („Sygnał”).
+// Zmiana palety: edytuj JSON, potem `pnpm tokens` (kontrast: `pnpm tokens:check`).
+
+@mixin theme-light {
+  color-scheme: light;
+  --color-bg: #f4f3ef;
+  --color-surface: #ffffff;
+  --color-surface2: #e9e7e0;
+  --color-border: #827f75;
+  --color-border-subtle: #d9d6cc;
+  --color-text: #1b1c1e;
+  --color-muted: #55565a;
+  --color-primary: #ffc20e;
+  --color-primary-strong: #ebaf00;
+  --color-on-primary: #1b1c1e;
+  --color-link: #6b4e00;
+  --color-focus: #0057b8;
+  --color-on-danger: #ffffff;
+  --color-success-bg: #ddf2e3;
+  --color-success-text: #14532d;
+  --color-success-solid: #1e7f3a;
+  --color-warning-bg: #ffefc0;
+  --color-warning-text: #5e4400;
+  --color-warning-solid: #9a6a00;
+  --color-danger-bg: #fadfdb;
+  --color-danger-text: #861b11;
+  --color-danger-solid: #c2271b;
+  --color-neutral-bg: #e2e2df;
+  --color-neutral-text: #38383b;
+  --color-neutral-solid: #6b6b70;
+  --color-info-bg: #dcebfb;
+  --color-info-text: #0b3d78;
+  --color-info-solid: #1d5fb0;
+}
+
+@mixin theme-dark {
+  color-scheme: dark;
+  --color-bg: #121314;
+  --color-surface: #1c1d20;
+  --color-surface2: #27292d;
+  --color-border: #76787e;
+  --color-border-subtle: #33353a;
+  --color-text: #f2f2ee;
+  --color-muted: #b4b5b8;
+  --color-primary: #ffc20e;
+  --color-primary-strong: #ffd34d;
+  --color-on-primary: #121314;
+  --color-link: #ffd34d;
+  --color-focus: #6cb4ff;
+  --color-on-danger: #121314;
+  --color-success-bg: #12301d;
+  --color-success-text: #9be3b0;
+  --color-success-solid: #3dbe6a;
+  --color-warning-bg: #3a2e07;
+  --color-warning-text: #ffd866;
+  --color-warning-solid: #e0a800;
+  --color-danger-bg: #3d1512;
+  --color-danger-text: #ffb4ab;
+  --color-danger-solid: #f05545;
+  --color-neutral-bg: #2a2b2e;
+  --color-neutral-text: #c9cacd;
+  --color-neutral-solid: #8e8f94;
+  --color-info-bg: #0e2742;
+  --color-info-text: #a9cfff;
+  --color-info-solid: #4c9bf0;
+}

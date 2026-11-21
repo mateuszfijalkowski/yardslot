@@ -19,6 +19,8 @@
     "lint:fix": "pnpm codegen && eslint . --fix",
     "format": "prettier --write .",
     "format:check": "prettier --check .",
+    "tokens": "node scripts/build-tokens.mjs",
+    "tokens:check": "node scripts/build-tokens.mjs --check && node scripts/check-contrast.mjs",
     "typecheck": "pnpm codegen && pnpm -r typecheck",
     "test": "pnpm codegen && pnpm -r --filter !@yardslot/e2e test",
     "test:cov": "pnpm codegen && pnpm -r --filter !@yardslot/e2e test:cov",

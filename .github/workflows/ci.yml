@@ -67,6 +67,9 @@ jobs:
       - name: Format check
         run: pnpm format:check
 
+      - name: Design tokens (aktualność + kontrast WCAG)
+        run: pnpm tokens:check
+
       - name: Lint
         run: pnpm lint
 
