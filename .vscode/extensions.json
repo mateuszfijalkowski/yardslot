@@ -1,0 +1,16 @@
+{
+  "recommendations": [
+    "dbaeumer.vscode-eslint",
+    "esbenp.prettier-vscode",
+    "prisma.prisma",
+    "ms-azuretools.vscode-containers",
+    "ms-playwright.playwright",
+    "vitest.explorer",
+    "mrmlnc.vscode-scss",
+    "github.vscode-github-actions",
+    "bierner.markdown-mermaid",
+    "editorconfig.editorconfig",
+    "mikestead.dotenv",
+    "usernamehw.errorlens"
+  ]
+}
