@@ -1,0 +1,15 @@
+**/node_modules
+**/dist
+**/coverage
+**/.vite
+**/*.tsbuildinfo
+.git
+.github
+.husky
+.vscode
+.claude
+.env
+.env.*
+docs
+e2e
+*.log

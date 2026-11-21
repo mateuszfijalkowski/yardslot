@@ -1,0 +1,96 @@
+# YardSlot – infrastruktura lokalna.
+#   pnpm infra:up                      -> postgres, redis, mailpit (dev: api i web uruchamiasz przez `pnpm dev`)
+#   docker compose --profile full up   -> dodatkowo api i web jako kontenery produkcyjne
+# Porty wystawiane tylko na 127.0.0.1 – baza i Redis nie są dostępne z sieci lokalnej.
+name: yardslot
+
+x-healthcheck-defaults: &healthcheck-defaults
+  interval: 5s
+  timeout: 3s
+  retries: 20
+  start_period: 5s
+
+services:
+  postgres:
+    image: postgres:18.7-alpine
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-yardslot}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Ustaw POSTGRES_PASSWORD w pliku .env (wzor w .env.example)}
+      POSTGRES_DB: ${POSTGRES_DB:-yardslot}
+      TZ: UTC
+    ports:
+      - '127.0.0.1:${POSTGRES_PORT:-5432}:5432'
+    volumes:
+      # PostgreSQL 18+: dane w podkatalogu wersji, wolumen montujemy poziom wyżej.
+      - pgdata:/var/lib/postgresql
+      - ./docker/postgres/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ['CMD-SHELL', 'pg_isready -U "$$POSTGRES_USER" -d "$$POSTGRES_DB"']
+
+  redis:
+    image: redis:8.10-alpine
+    restart: unless-stopped
+    command: ['redis-server', '--appendonly', 'yes']
+    ports:
+      - '127.0.0.1:${REDIS_PORT:-6379}:6379'
+    volumes:
+      - redisdata:/data
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ['CMD', 'redis-cli', 'ping']
+
+  mailpit:
+    image: axllent/mailpit:v1.34
+    restart: unless-stopped
+    environment:
+      MP_MAX_MESSAGES: 5000
+      MP_SMTP_AUTH_ACCEPT_ANY: 1
+      MP_SMTP_AUTH_ALLOW_INSECURE: 1
+    ports:
+      - '127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025'
+      - '127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025'
+    healthcheck:
+      <<: *healthcheck-defaults
+      test: ['CMD', '/mailpit', 'readyz']
+
+  # --- Profil "full": aplikacja w kontenerach (obrazy produkcyjne) ---
+  api:
+    profiles: [full]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    image: yardslot-api:local
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      APP_VERSION: ${APP_VERSION:-local}
+      API_PORT: 3000
+      WEB_ORIGIN: http://localhost:${FULL_WEB_PORT:-8080}
+      DATABASE_URL: postgresql://${POSTGRES_USER:-yardslot}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-yardslot}?schema=public
+      REDIS_URL: redis://redis:6379/0
+      SMTP_HOST: mailpit
+      SMTP_PORT: 1025
+      SMTP_SECURE: 'false'
+      MAIL_FROM: ${MAIL_FROM:-YardSlot <no-reply@yardslot.test>}
+    depends_on:
+      postgres: { condition: service_healthy }
+      redis: { condition: service_healthy }
+      mailpit: { condition: service_healthy }
+
+  web:
+    profiles: [full]
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    image: yardslot-web:local
+    restart: unless-stopped
+    ports:
+      - '127.0.0.1:${FULL_WEB_PORT:-8080}:8080'
+    depends_on:
+      api: { condition: service_healthy }
+
+volumes:
+  pgdata:
+  redisdata:
