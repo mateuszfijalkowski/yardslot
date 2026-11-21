@@ -58,7 +58,7 @@ export function checkVinRules(
   }
 }
 
-const appointmentDetailsShape = {
+export const appointmentDetailsShape = {
   type: appointmentTypeSchema,
   startAt: isoDateTimeSchema,
   vehicleCount: vehicleCountSchema,

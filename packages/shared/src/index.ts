@@ -3,6 +3,7 @@ export * from './nip/nip.js';
 export * from './schemas/appointment.js';
 export * from './schemas/auth.js';
 export * from './schemas/availability.js';
+export * from './schemas/carrier.js';
 export * from './schemas/common.js';
 export * from './schemas/health.js';
 export * from './schemas/user.js';

@@ -5,6 +5,8 @@ import {
   type AppointmentListQuery,
   AppointmentStatus,
   AppointmentType,
+  type CarrierAppointment,
+  type CarrierUpdateAppointmentRequest,
   type CreateGuestAppointment,
   type CreateNoteRequest,
   type GuestUpdateAppointmentRequest,
@@ -40,6 +42,10 @@ import {
   type TransitionError,
 } from './domain/state-machine.js';
 import { ManageTokensService } from './manage-tokens.service.js';
+import {
+  CARRIER_PROBLEM_MESSAGES,
+  CarrierVerificationProvider,
+} from '../carriers/carrier-verification.js';
 
 const TRANSITION_ERRORS: Record<TransitionError, { status: HttpStatus; message: string }> = {
   INVALID_STATUS: {
@@ -114,6 +120,7 @@ export class AppointmentsService {
     private readonly clock: ClockService,
     private readonly manageTokens: ManageTokensService,
     private readonly events: DomainEvents,
+    private readonly carrierVerification: CarrierVerificationProvider,
   ) {}
 
   /** Zdarzenie po commicie – odbiorcy (maile, SSE) działają poza transakcją i żądaniem. */
@@ -195,6 +202,141 @@ export class AppointmentsService {
       manageToken: manageToken.token,
       manageTokenExpiresAt: manageToken.expiresAt,
     };
+  }
+
+  // ───────────────────────────── Rezerwacja przewoźnika (konto) ─────────────────────────────
+
+  /**
+   * Przewoźnik z kontem: firma aktywna, umowa i OCP ważne w dniu awizacji → od razu CONFIRMED
+   *. W przeciwnym razie 409 z powodami blokady. Kontakt = dane konta.
+   */
+  async createForCarrier(dto: CarrierAppointment, user: AuthUser, meta: RequestMeta) {
+    const companyId = this.requireCompany(user);
+    const yard = await this.yards.resolvePublic(dto.yardId);
+    this.assertVehicleLimit(yard, dto.vehicleCount);
+    const start = new Date(dto.startAt);
+    await this.assertCarrierEligible(companyId, yard.timezone, start);
+
+    const appointment = await this.prisma.$transaction(async (tx) => {
+      await lockYardDays(tx, yard.id, [localDateOf(start, yard.timezone)]);
+      const evaluation = await this.availability.evaluate(yard, start, dto.vehicleCount, { tx });
+      if (!evaluation.ok) throw this.slotConflict(yard, evaluation);
+
+      const year = Number(localDateOf(this.clock.now(), yard.timezone).slice(0, 4));
+      const referenceNumber = formatReferenceNumber(year, await nextReferenceSequence(tx, year));
+      return tx.appointment.create({
+        data: {
+          referenceNumber,
+          yardId: yard.id,
+          type: dto.type,
+          status: AppointmentStatus.CONFIRMED,
+          startAt: start,
+          endAt: evaluation.end,
+          vehicleCount: dto.vehicleCount,
+          documentNumber: dto.documentNumber,
+          vins: dto.vins,
+          truckPlate: dto.truckPlate,
+          trailerPlate: dto.trailerPlate ?? null,
+          driverName: dto.driverName ?? null,
+          driverPhone: dto.driverPhone ?? null,
+          contactName: `${user.firstName} ${user.lastName}`,
+          contactEmail: user.email,
+          companyName: null,
+          carrierCompanyId: companyId,
+          createdByUserId: user.id,
+          carrierNote: dto.carrierNote ?? null,
+          checkInCode: await this.uniqueCheckInCode(tx),
+          events: {
+            create: {
+              actorType: 'USER',
+              actorUserId: user.id,
+              action: 'CREATED',
+              toStatus: AppointmentStatus.CONFIRMED,
+              metadata: { channel: 'carrier-panel', autoConfirmed: true },
+            },
+          },
+        },
+        include: { carrierCompany: COMPANY_SELECT },
+      });
+    }, BOOKING_TX_OPTIONS);
+
+    await this.audit.log({
+      action: 'appointment.created_by_carrier',
+      entityType: 'Appointment',
+      entityId: appointment.id,
+      actorUserId: user.id,
+      ip: meta.ip,
+    });
+    this.publish('created', appointment, 'CARRIER', {
+      dates: [localDateOf(appointment.startAt, yard.timezone)],
+    });
+    return appointment;
+  }
+
+  /** Awizacja przewoźnika – tylko własnej firmy (inaczej 404, bez zdradzania, że istnieje: IDOR). */
+  async getForCarrier(id: string, user: AuthUser) {
+    const companyId = this.requireCompany(user);
+    const appointment = await this.prisma.appointment.findFirst({
+      where: { id, carrierCompanyId: companyId },
+      include: { carrierCompany: COMPANY_SELECT },
+    });
+    if (!appointment) throw notFound('Nie znaleziono awizacji.');
+    return appointment;
+  }
+
+  listForCarrier(query: AppointmentListQuery, user: AuthUser) {
+    return this.list({ ...query, carrierCompanyId: this.requireCompany(user) });
+  }
+
+  async updateByCarrier(
+    id: string,
+    dto: CarrierUpdateAppointmentRequest,
+    user: AuthUser,
+    meta: RequestMeta,
+  ) {
+    const current = await this.getForCarrier(id, user);
+    if (dto.startAt) {
+      const yard = await this.yards.get(current.yardId);
+      await this.assertCarrierEligible(
+        current.carrierCompanyId!,
+        yard.timezone,
+        new Date(dto.startAt),
+      );
+    }
+    return this.applyUpdate(id, dto, staffActor(user, meta));
+  }
+
+  async cancelByCarrier(id: string, user: AuthUser, meta: RequestMeta, reason?: string) {
+    await this.getForCarrier(id, user);
+    return this.applyTransition(id, 'CANCEL', staffActor(user, meta), reason);
+  }
+
+  private requireCompany(user: AuthUser): string {
+    if (!user.carrierCompanyId) {
+      throw new AppException(
+        HttpStatus.FORBIDDEN,
+        ErrorCode.FORBIDDEN,
+        'Konto przewoźnika nie jest przypisane do firmy.',
+      );
+    }
+    return user.carrierCompanyId;
+  }
+
+  private async assertCarrierEligible(companyId: string, timezone: string, start: Date) {
+    const today = localDateOf(this.clock.now(), timezone);
+    const result = await this.carrierVerification.verify(
+      companyId,
+      today,
+      localDateOf(start, timezone),
+    );
+    if (!result.canBook) {
+      throw new AppException(
+        HttpStatus.CONFLICT,
+        ErrorCode.CARRIER_NOT_ELIGIBLE,
+        result.problems.map((p) => CARRIER_PROBLEM_MESSAGES[p]).join(' '),
+        { problems: result.problems },
+      );
+    }
   }
 
   private assertVehicleLimit(yard: YardWithHours, vehicleCount: number): void {
@@ -349,10 +491,12 @@ export class AppointmentsService {
    */
   private async applyUpdate(
     id: string,
-    dto: UpdateAppointmentRequest | GuestUpdateAppointmentRequest,
+    dto: UpdateAppointmentRequest | GuestUpdateAppointmentRequest | CarrierUpdateAppointmentRequest,
     actor: TransitionActor,
   ) {
     const isGuest = actor.kind === 'GUEST';
+    // Samoobsługa (gość, przewoźnik): przełożenie do cutoffu i z regułami publicznymi.
+    const selfService = isGuest || actor.kind === 'CARRIER';
     const existing = await this.get(id);
     const yard = await this.yards.get(existing.yardId);
     const newStart = dto.startAt ? new Date(dto.startAt) : existing.startAt;
@@ -377,7 +521,7 @@ export class AppointmentsService {
           'Tej awizacji nie można już edytować (status końcowy lub laweta na placu).',
         );
       }
-      if (isGuest && timingChanged && this.clock.now() > changeCutoff(current.startAt, yard)) {
+      if (selfService && timingChanged && this.clock.now() > changeCutoff(current.startAt, yard)) {
         throw new AppException(
           HttpStatus.CONFLICT,
           ErrorCode.INVALID_STATUS_TRANSITION,
@@ -393,7 +537,7 @@ export class AppointmentsService {
         const evaluation = await this.availability.evaluate(yard, newStart, newCount, {
           tx,
           excludeAppointmentId: id,
-          staffOverride: !isGuest,
+          staffOverride: !selfService,
         });
         if (!evaluation.ok) throw this.slotConflict(yard, evaluation);
         endAt = evaluation.end;
@@ -451,7 +595,7 @@ export class AppointmentsService {
       if (timingChanged) await this.manageTokens.extendAll(id, endAt, tx);
       await this.audit.log(
         {
-          action: `${timingChanged ? 'appointment.rescheduled' : 'appointment.updated'}${isGuest ? '_by_guest' : ''}`,
+          action: `${timingChanged ? 'appointment.rescheduled' : 'appointment.updated'}${selfService ? `_by_${actor.kind.toLowerCase()}` : ''}`,
           entityType: 'Appointment',
           entityId: id,
           actorUserId: actor.userId,
