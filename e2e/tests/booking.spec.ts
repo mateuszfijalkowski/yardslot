@@ -1,17 +1,5 @@
-import { expect, type Page, test } from '@playwright/test';
-import { deviceIndex } from './helpers.js';
-
-/**
- * „Dalej” → oczekiwany krok. Klik tylko, gdy krok jeszcze się nie pokazał – w wolnym WebKit (CI)
- * pojedynczy dotyk potrafi trafić w moment przebudowy układu; ponowienie nie przeskoczy kroku.
- */
-async function nextStep(page: Page, heading: RegExp): Promise<void> {
-  const target = page.getByRole('heading', { level: 2, name: heading });
-  await expect(async () => {
-    if (!(await target.isVisible())) await page.getByRole('button', { name: 'Dalej' }).click();
-    await expect(target).toBeVisible({ timeout: 2_000 });
-  }).toPass({ timeout: 15_000 });
-}
+import { expect, test } from '@playwright/test';
+import { deviceIndex, nextStep } from './helpers.js';
 
 /**
  * Rezerwacja gościa od kalendarza do potwierdzenia (W3, W4, W10) – na każdym urządzeniu.

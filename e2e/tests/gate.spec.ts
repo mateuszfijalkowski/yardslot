@@ -12,12 +12,12 @@ test('ochrona: brama – wjazd kodem i skaner QR', async ({ page }) => {
 
   const code = page.getByLabel(/Kod wjazdu/);
   await code.fill('abc');
-  await page.getByRole('button', { name: 'Wjazd', exact: true }).first().click();
+  await code.press('Enter');
   await expect(page.getByText(/Kod ma 8 znaków/)).toBeVisible();
 
   await code.fill('zzzz2222');
   await expect(code).toHaveValue('ZZZZ2222');
-  await page.getByRole('button', { name: 'Wjazd', exact: true }).first().click();
+  await code.press('Enter');
   await expect(page.getByText('Nie znaleziono awizacji o tym kodzie.')).toBeVisible();
 
   await page.getByRole('button', { name: 'Skanuj QR' }).click();
