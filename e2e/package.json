@@ -1,0 +1,19 @@
+{
+  "name": "@yardslot/e2e",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Testy end-to-end (Playwright): desktop, tablet, smartfon",
+  "type": "module",
+  "scripts": {
+    "test": "playwright test",
+    "test:ui": "playwright test --ui",
+    "report": "playwright show-report",
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "browsers": "playwright install chromium webkit"
+  },
+  "devDependencies": {
+    "@playwright/test": "1.65.1",
+    "@types/node": "catalog:",
+    "typescript": "catalog:"
+  }
+}
