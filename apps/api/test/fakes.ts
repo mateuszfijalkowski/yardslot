@@ -14,7 +14,11 @@ export class InMemoryMailQueue extends MailQueue {
   readonly removed: string[] = [];
 
   async enqueue(job: MailJob, options: EnqueueOptions = {}): Promise<void> {
-    if (options.jobId) await this.remove(options.jobId);
+    if (options.jobId && options.keepExisting) {
+      if (this.jobs.some((j) => j.options.jobId === options.jobId)) return;
+    } else if (options.jobId) {
+      await this.remove(options.jobId);
+    }
     this.jobs.push({ job, options });
   }
 

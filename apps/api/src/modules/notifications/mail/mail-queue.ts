@@ -37,6 +37,8 @@ export interface EnqueueOptions {
   delayMs?: number;
   /** Własny identyfikator (bez dwukropka – BullMQ go zabrania), np. `reminder-<id>` – pozwala usunąć lub zastąpić zadanie. */
   jobId?: string;
+  /** Z `jobId`: nie zastępuj istniejącego zadania (sweeper) – domyślnie zastępuje (przeplanowanie). */
+  keepExisting?: boolean;
 }
 
 /** Producent zadań mailowych. Abstrakcja – testy używają kolejki w pamięci. */
@@ -71,7 +73,7 @@ export class BullMailQueue extends MailQueue implements OnModuleDestroy {
 
   async enqueue(job: MailJob, options: EnqueueOptions = {}): Promise<void> {
     const name = job.type === 'appointment' ? `appointment.${job.template}` : job.type;
-    if (options.jobId) {
+    if (options.jobId && !options.keepExisting) {
       // Zastąpienie wcześniej zaplanowanego zadania o tym samym id (np. przypomnienie po zmianie terminu).
       await this.remove(options.jobId);
     }

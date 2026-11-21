@@ -410,7 +410,8 @@ export class AppointmentsService {
         vehicleCount: newCount,
         vins,
         status: nextStatus,
-        ...(timingChanged && { icsSequence: { increment: 1 } }),
+        // Nowy termin = nowa wersja w kalendarzu i nowe przypomnienie.
+        ...(timingChanged && { icsSequence: { increment: 1 }, reminderSentAt: null }),
         ...(staffDto.documentNumber !== undefined && { documentNumber: staffDto.documentNumber }),
         ...(dto.truckPlate !== undefined && { truckPlate: dto.truckPlate }),
         ...(dto.trailerPlate !== undefined && { trailerPlate: dto.trailerPlate }),

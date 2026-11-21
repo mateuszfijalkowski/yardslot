@@ -7,6 +7,7 @@ import { MailTransport, SmtpMailTransport } from './mail/mail-transport.js';
 import { MailProcessor } from './mail/mail.processor.js';
 import { MailWorker } from './mail/mail.worker.js';
 import { NotificationsService } from './notifications.service.js';
+import { ReminderScheduler } from './reminder-scheduler.js';
 
 /**
  * Powiadomienia: zdarzenia awizacji → kanały (e-mail) → kolejka BullMQ → worker → SMTP.
@@ -25,6 +26,7 @@ import { NotificationsService } from './notifications.service.js';
       inject: [EmailChannel],
     },
     NotificationsService,
+    ReminderScheduler,
   ],
   exports: [MailQueue, MailProcessor, NotificationsService],
 })

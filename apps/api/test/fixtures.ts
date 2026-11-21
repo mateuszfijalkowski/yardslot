@@ -1,3 +1,4 @@
+import { computeNipCheckDigit } from '@yardslot/shared';
 import {
   addLocalDays,
   localDateOf,
@@ -55,4 +56,43 @@ export function localDay(days: number): string {
 export function at(date: string, time: string): Date {
   const [h, m] = time.split(':').map(Number) as [number, number];
   return localTimeToInstant(date, h * 60 + m, TZ);
+}
+
+/** Losowy NIP z poprawną sumą kontrolną (fikcyjny). */
+export function randomNip(): string {
+  for (;;) {
+    const firstNine = Array.from({ length: 9 }, (_, i) =>
+      i === 0 ? 1 + Math.floor(Math.random() * 9) : Math.floor(Math.random() * 10),
+    ).join('');
+    const check = computeNipCheckDigit(firstNine);
+    if (check !== null) return `${firstNine}${check}`;
+  }
+}
+
+const inDays = (days: number) => new Date(Date.now() + days * 86_400_000);
+
+/** Firma przewozowa (fikcyjna): domyślnie aktywna, umowa i OCP ważne rok. */
+export async function createCarrierCompany(
+  prisma: PrismaService,
+  overrides: Partial<{
+    name: string;
+    status: 'ACTIVE' | 'SUSPENDED';
+    contractValidUntil: Date;
+    ocpValidUntil: Date;
+  }> = {},
+) {
+  return prisma.carrierCompany.create({
+    data: {
+      name: overrides.name ?? 'Fikcyjny Przewoźnik Sp. z o.o.',
+      nip: randomNip(),
+      status: overrides.status ?? 'ACTIVE',
+      contractValidUntil: overrides.contractValidUntil ?? inDays(365),
+      ocpInsurer: 'Fikcyjne Towarzystwo Ubezpieczeń',
+      ocpPolicyNumber: 'OCP/TEST/1',
+      ocpSumInsured: 500_000,
+      ocpValidUntil: overrides.ocpValidUntil ?? inDays(365),
+      contactEmail: 'biuro@example.com',
+      phone: '+48 500 000 000',
+    },
+  });
 }
