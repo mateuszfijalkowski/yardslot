@@ -3,6 +3,9 @@
 > **Decyzja (21.11.2026): wybrany kierunek „Sygnał”** (sekcja 1). Na starcie E2 tokeny trafią do
 > `apps/web/src/styles/_tokens.scss`, a strona `/dev/ui` pokaże design system w tym kierunku.
 > Pozostałe kierunki zostają w dokumencie jako zapis procesu projektowego.
+> **Od E2a źródłem kolorów aplikacji jest `apps/web/src/styles/tokens/sygnal.json`** (rozszerzony o
+> tony `info`, `borderSubtle`, `primaryStrong`, `onDanger`; `pnpm tokens:check` w CI). Plik
+> `kierunki.tokens.json` to zamrożony stan propozycji z E0B.
 
 - **Podgląd interaktywny** (jasny i ciemny motyw obok siebie, te same elementy domeny):
   [docs/design/podglad-kierunkow.html](podglad-kierunkow.html) – opublikowany jako prywatny artefakt.

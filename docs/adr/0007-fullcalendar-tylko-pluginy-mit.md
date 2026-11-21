@@ -15,6 +15,15 @@ Wymagania: widoki dzień / tydzień / miesiąc / lista, przełączanie, zaznacza
 `interaction`. **Nie używamy** pluginów premium (`resource-*`, `timeline`) – wymagają płatnej licencji.
 FullCalendar 7 wymaga peer `temporal-polyfill`.
 
+**Aktualizacja (E2a, 21.11.2026) – struktura pakietów v7.** W wersji 7 pluginy nie są już osobnymi
+pakietami: importujemy je ze ścieżek `@fullcalendar/react/daygrid`, `/timegrid`, `/list`,
+`/interaction`. Pakiety `@fullcalendar/daygrid` itp. kończą się na wersji 6 i nie wolno ich mieszać
+z v7. Wygląd zapewnia plugin motywu `@fullcalendar/react/themes/classic` (MIT), a jego paletę
+(`--fc-classic-*`) podpinamy pod tokeny Sygnału (`components/calendar/YardCalendar.module.scss`).
+Dzięki temu kalendarz przełącza się razem z motywem jasnym i ciemnym. Pasek narzędzi jest własny,
+ten sam na telefonie i desktopie (`headerToolbar: false` + `useCalendarController()`). Status zdarzenia
+pokazuje kolor tonu, ikona z etykietą i tekst. Podgląd: sekcja „Kalendarz” na `/dev/ui`.
+
 ## Alternatywy
 
 - **react-big-calendar** – mniej dopracowany widok listy i responsywność.
