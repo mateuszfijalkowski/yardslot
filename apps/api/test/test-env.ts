@@ -7,8 +7,12 @@ export const testEnv: Record<string, string> = {
   NODE_ENV: 'test',
   API_PORT: '0',
   WEB_ORIGIN: 'http://localhost:5173',
-  DATABASE_URL: 'postgresql://yardslot:yardslot@localhost:5432/yardslot_test?schema=public',
-  REDIS_URL: 'redis://localhost:6379/1',
+  // Domyślnie baza `yardslot_test` z lokalnego docker compose (dane z .env.example).
+  // Inne porty/hasła: ustaw TEST_DATABASE_URL / TEST_REDIS_URL.
+  DATABASE_URL:
+    process.env['TEST_DATABASE_URL'] ??
+    'postgresql://yardslot:yardslot_dev_only@localhost:5432/yardslot_test?schema=public',
+  REDIS_URL: process.env['TEST_REDIS_URL'] ?? 'redis://localhost:6379/1',
   SMTP_HOST: 'localhost',
   SMTP_PORT: '1025',
   MAIL_FROM: 'YardSlot <no-reply@yardslot.test>',
