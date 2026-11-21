@@ -102,7 +102,8 @@ jobs:
     needs: quality
     timeout-minutes: 20
 
-    # Testy E2E zakładają własną bazę `yardslot_e2e` z danymi demo (e2e/global-setup.ts).
+    # Testy E2E zakładają własną bazę `yardslot_e2e` z danymi demo (e2e/global-setup.ts),
+    # kolejkę maili w Redisie i Mailpit (mail.spec.ts czyta wysłane maile przez jego API).
     services:
       postgres:
         image: postgres:18.7-alpine
@@ -113,6 +114,18 @@ jobs:
         ports: ['5432:5432']
         options: >-
           --health-cmd "pg_isready -U yardslot -d yardslot_test"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      redis:
+        image: redis:8.10-alpine
+        ports: ['6379:6379']
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+      mailpit:
+        image: axllent/mailpit:v1.34
+        ports: ['1025:1025', '8025:8025']
+        options: >-
+          --health-cmd "/mailpit readyz"
           --health-interval 5s --health-timeout 3s --health-retries 20
 
     steps:

@@ -5,6 +5,9 @@
 export const E2E_API_PORT = 3100;
 export const E2E_WEB_PORT = 5180;
 
+/** API Mailpit (podgląd maili wysłanych przez kolejkę) – lokalnie z docker compose, w CI usługa. */
+export const MAILPIT_URL = process.env['E2E_MAILPIT_URL'] ?? 'http://localhost:8025';
+
 /** Hasło kont demo w bazie E2E (seed). */
 export const DEMO_PASSWORD = 'Demo-haslo-2026!';
 
@@ -20,6 +23,8 @@ export const E2E_ENV = {
   SMTP_HOST: 'localhost',
   SMTP_PORT: '1025',
   MAIL_FROM: 'YardSlot <no-reply@yardslot.test>',
+  // Worker kolejki maili w procesie API – test mail.spec.ts sprawdza maile w Mailpit.
+  QUEUE_WORKERS_ENABLED: 'true',
   JWT_ACCESS_SECRET: 'e2e-only-secret-not-for-production-0123456789',
   SEED_DEMO_DATA: 'true',
   SEED_DEMO_PASSWORD: DEMO_PASSWORD,
