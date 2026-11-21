@@ -1,4 +1,6 @@
 import {
+  yardImpactQuerySchema,
+  yardImpactResponseSchema,
   closureListQuerySchema,
   closureRequestSchema,
   closureResponseSchema,
@@ -22,6 +24,8 @@ export class ClosureRequestDto extends createZodDto(closureRequestSchema) {}
 export class ClosureResponseDto extends createZodDto(closureResponseSchema) {}
 export class ClosureListResponseDto extends createZodDto(z.array(closureResponseSchema)) {}
 export class ClosureListQueryDto extends createZodDto(closureListQuerySchema) {}
+export class YardImpactQueryDto extends createZodDto(yardImpactQuerySchema) {}
+export class YardImpactResponseDto extends createZodDto(yardImpactResponseSchema) {}
 
 export class YardIdParamDto extends createZodDto(z.object({ id: uuidSchema })) {}
 export class ClosureIdParamDto extends createZodDto(

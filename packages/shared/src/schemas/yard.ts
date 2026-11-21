@@ -145,6 +145,32 @@ export const closureListQuerySchema = z.object({
 });
 export type ClosureListQuery = z.infer<typeof closureListQuerySchema>;
 
+/** `GET /admin/yards/:id/impact` – podgląd wpływu blokady: aktywne awizacje w przedziale. */
+export const yardImpactQuerySchema = z
+  .object({ from: isoDateTimeSchema, to: isoDateTimeSchema })
+  .refine((v) => Date.parse(v.to) > Date.parse(v.from), {
+    path: ['to'],
+    message: 'Koniec musi być późniejszy niż początek.',
+  });
+export type YardImpactQuery = z.infer<typeof yardImpactQuerySchema>;
+
+export const yardImpactResponseSchema = z.object({
+  total: z.number().int(),
+  /** Pierwsze 50 kolidujących awizacji (do listy w oknie potwierdzenia). */
+  items: z.array(
+    z.object({
+      id: uuidSchema,
+      referenceNumber: z.string(),
+      status: z.string(),
+      startAt: z.iso.datetime(),
+      endAt: z.iso.datetime(),
+      truckPlate: z.string(),
+      company: z.string().nullable(),
+    }),
+  ),
+});
+export type YardImpactResponse = z.infer<typeof yardImpactResponseSchema>;
+
 /** Publiczne informacje o placu – bez limitów wewnętrznych i danych personelu. */
 export const publicYardResponseSchema = z.object({
   id: uuidSchema,

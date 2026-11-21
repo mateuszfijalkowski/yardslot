@@ -34,6 +34,8 @@ import {
   UpdateOperatingHoursRequestDto,
   UpdateYardRequestDto,
   YardIdParamDto,
+  YardImpactQueryDto,
+  YardImpactResponseDto,
   YardListResponseDto,
   YardResponseDto,
 } from './yards.dto.js';
@@ -110,6 +112,18 @@ export class AdminYardsController {
     @ReqMeta() meta: RequestMeta,
   ) {
     return toYardResponse(await this.yards.replaceOperatingHours(id, dto, user, meta));
+  }
+
+  @Get(':id/impact')
+  @ApiOperation({
+    summary: 'Podgląd wpływu blokady',
+    description:
+      'Aktywne awizacje (do weryfikacji, potwierdzone, na placu) nachodzące na przedział – ' +
+      'admin widzi je przed dodaniem blokady. Blokada nie anuluje awizacji automatycznie.',
+  })
+  @ZodResponse({ type: YardImpactResponseDto, status: 200, description: 'Kolidujące awizacje' })
+  impact(@Param() { id }: YardIdParamDto, @Query() query: YardImpactQueryDto) {
+    return this.yards.impact(id, query);
   }
 
   @Post(':id/closures')

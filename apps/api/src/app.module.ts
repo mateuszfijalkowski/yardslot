@@ -17,6 +17,7 @@ import { DomainEventsModule } from './modules/events/domain-events.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { PrismaModule } from './modules/prisma/prisma.module.js';
+import { UsersModule } from './modules/users/users.module.js';
 import { YardsModule } from './modules/yards/yards.module.js';
 
 @Module({
@@ -50,6 +51,7 @@ import { YardsModule } from './modules/yards/yards.module.js';
     AppointmentsModule,
     CarriersModule,
     NotificationsModule,
+    UsersModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: AppZodValidationPipe },

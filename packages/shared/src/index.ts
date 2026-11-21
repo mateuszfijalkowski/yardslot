@@ -5,6 +5,7 @@ export * from './schemas/auth.js';
 export * from './schemas/availability.js';
 export * from './schemas/common.js';
 export * from './schemas/health.js';
+export * from './schemas/user.js';
 export * from './schemas/vin.js';
 export * from './schemas/yard.js';
 export * from './vin/vin.js';

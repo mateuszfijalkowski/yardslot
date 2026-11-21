@@ -1,5 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
+  ACTIVE_APPOINTMENT_STATUSES,
+  type YardImpactQuery,
   type ClosureListQuery,
   type ClosureRequest,
   timeOfDayToMinutes,
@@ -153,6 +155,47 @@ export class YardsService {
       },
       orderBy: { startsAt: 'asc' },
     });
+  }
+
+  /** Aktywne awizacje nachodzące na przedział – podgląd przed dodaniem blokady. */
+  async impact(yardId: string, query: YardImpactQuery) {
+    await this.get(yardId);
+    const where = {
+      yardId,
+      status: { in: [...ACTIVE_APPOINTMENT_STATUSES] },
+      startAt: { lt: new Date(query.to) },
+      endAt: { gt: new Date(query.from) },
+    };
+    const [total, items] = await this.prisma.$transaction([
+      this.prisma.appointment.count({ where }),
+      this.prisma.appointment.findMany({
+        where,
+        orderBy: { startAt: 'asc' },
+        take: 50,
+        select: {
+          id: true,
+          referenceNumber: true,
+          status: true,
+          startAt: true,
+          endAt: true,
+          truckPlate: true,
+          companyName: true,
+          carrierCompany: { select: { name: true } },
+        },
+      }),
+    ]);
+    return {
+      total,
+      items: items.map((a) => ({
+        id: a.id,
+        referenceNumber: a.referenceNumber,
+        status: a.status,
+        startAt: a.startAt.toISOString(),
+        endAt: a.endAt.toISOString(),
+        truckPlate: a.truckPlate,
+        company: a.carrierCompany?.name ?? a.companyName,
+      })),
+    };
   }
 
   async createClosure(yardId: string, dto: ClosureRequest, actor: AuthUser, meta: RequestMeta) {
