@@ -1,0 +1,113 @@
+@use 'mixins' as *;
+
+// Komunikat w treści (np. konflikt terminu z propozycjami, ostrzeżenie o OCP).
+.alert {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  gap: var(--space-1) var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border-radius: var(--radius);
+  border: var(--border-width) solid;
+  border-left-width: 6px;
+
+  > svg {
+    grid-row: span 2;
+    margin-top: 2px;
+  }
+}
+
+.alertTitle {
+  font-weight: 700;
+}
+
+.alertBody {
+  grid-column: 2;
+  display: grid;
+  gap: var(--space-2);
+}
+
+@each $tone in success, warning, danger, neutral, info {
+  .#{$tone} {
+    background: var(--color-#{$tone}-bg);
+    color: var(--color-#{$tone}-text);
+    border-color: var(--color-#{$tone}-solid);
+  }
+}
+
+// Panel / karta.
+.card {
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-1);
+  min-width: 0;
+}
+
+.cardHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+}
+
+.cardTitle {
+  @include display-text(var(--text-xl));
+}
+
+.cardBody {
+  padding: var(--space-5);
+}
+
+// Szkielet ładowania.
+.skeleton {
+  display: block;
+  border-radius: var(--radius-sm);
+  background: var(--color-surface2);
+
+  @include motion {
+    background: linear-gradient(
+        90deg,
+        var(--color-surface2) 0%,
+        var(--color-border-subtle) 50%,
+        var(--color-surface2) 100%
+      )
+      0 0 / 200% 100%;
+    animation: shimmer 1.4s ease-in-out infinite;
+  }
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 100% 0;
+  }
+
+  to {
+    background-position: -100% 0;
+  }
+}
+
+// Stan pusty.
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding: var(--space-10) var(--space-4);
+  text-align: center;
+  color: var(--color-muted);
+
+  > svg {
+    color: var(--color-neutral-solid);
+  }
+}
+
+.emptyTitle {
+  @include display-text(var(--text-lg));
+
+  color: var(--color-text);
+}
+
+.emptyAction {
+  margin-top: var(--space-3);
+}

@@ -1,0 +1,71 @@
+// Tokeny niekolorowe (typografia, odstępy, kształt, warstwy, ruch) jako zmienne CSS.
+// Kolory: _theme.generated.scss (z tokens/sygnal.json). Kierunek „Sygnał”: promień 4 px, duże cele dotyku.
+
+@mixin tokens {
+  // Typografia
+  --font-ui: 'Barlow', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-display: 'Barlow Condensed', 'Barlow', system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono', ui-monospace, 'Cascadia Mono', Consolas, monospace;
+
+  --text-xs: 0.8125rem; // 13 px – wyłącznie pomocnicze etykiety
+  --text-sm: 0.875rem; // 14 px
+  --text-md: 1rem; // 16 px – tekst podstawowy
+  --text-lg: 1.125rem; // 18 px
+  --text-xl: 1.375rem; // 22 px
+  --text-2xl: 1.75rem; // 28 px
+  --text-3xl: 2.25rem; // 36 px
+  --text-4xl: 3rem; // 48 px – godzina na karcie bramy
+
+  --leading-tight: 1.15;
+  --leading-normal: 1.5;
+
+  // Odstępy (siatka 4 px)
+  --space-1: 0.25rem;
+  --space-2: 0.5rem;
+  --space-3: 0.75rem;
+  --space-4: 1rem;
+  --space-5: 1.25rem;
+  --space-6: 1.5rem;
+  --space-8: 2rem;
+  --space-10: 2.5rem;
+  --space-12: 3rem;
+  --space-16: 4rem;
+
+  // Kształt
+  --radius-sm: 3px;
+  --radius: 4px;
+  --radius-lg: 8px;
+  --border-width: 1px;
+
+  // Cele dotyku: minimum WCAG 2.5.8 to 24 px, my celujemy w 44+ (rękawice); brama 56 px.
+  --touch-min: 44px;
+  --touch: 48px;
+  --touch-gate: 56px;
+
+  // Cienie (w ciemnym motywie mocniejsze – patrz global.scss)
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 8%), 0 1px 1px rgb(0 0 0 / 4%);
+  --shadow-2: 0 4px 12px rgb(0 0 0 / 12%), 0 1px 3px rgb(0 0 0 / 8%);
+  --shadow-3: 0 16px 40px rgb(0 0 0 / 22%), 0 4px 12px rgb(0 0 0 / 10%);
+  --overlay: rgb(18 19 20 / 60%);
+
+  // Warstwy
+  --z-sticky: 10;
+  --z-drawer: 40;
+  --z-modal: 50;
+  --z-toast: 60;
+
+  // Ruch
+  --duration-fast: 120ms;
+  --duration: 200ms;
+  --ease: cubic-bezier(0.2, 0, 0, 1);
+
+  // Szerokość treści
+  --content-max: 1280px;
+}
+
+@mixin tokens-dark {
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 50%);
+  --shadow-2: 0 4px 12px rgb(0 0 0 / 55%);
+  --shadow-3: 0 16px 40px rgb(0 0 0 / 65%);
+  --overlay: rgb(0 0 0 / 70%);
+}

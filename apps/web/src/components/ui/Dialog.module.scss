@@ -1,0 +1,142 @@
+@use 'mixins' as *;
+
+// Wspólna baza: natywny <dialog> (showModal → reszta strony staje się „inert”, Esc zamyka).
+.dialog {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--color-text);
+  max-width: 100vw;
+  max-height: 100dvh;
+  overflow: visible;
+
+  &::backdrop {
+    background: var(--overlay);
+  }
+}
+
+.panel {
+  display: flex;
+  flex-direction: column;
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border-subtle);
+  box-shadow: var(--shadow-3);
+  max-height: inherit;
+}
+
+.header {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-4) var(--space-3) var(--space-5);
+  border-bottom: var(--border-width) solid var(--color-border-subtle);
+  // Pasek w kolorze sygnałowym – rozpoznawalny element kierunku.
+  box-shadow: inset 0 4px 0 var(--color-primary);
+}
+
+.titles {
+  display: grid;
+  gap: var(--space-1);
+  padding-top: var(--space-2);
+  min-width: 0;
+}
+
+.title {
+  @include display-text(var(--text-xl));
+}
+
+.description {
+  color: var(--color-muted);
+}
+
+.body {
+  padding: var(--space-5);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.footer {
+  display: flex;
+  flex-wrap: wrap-reverse;
+  justify-content: flex-end;
+  gap: var(--space-3);
+  padding: var(--space-4) var(--space-5);
+  border-top: var(--border-width) solid var(--color-border-subtle);
+  background: var(--color-surface2);
+
+  @include until($bp-tablet) {
+    > * {
+      flex: 1 1 auto;
+    }
+  }
+}
+
+// Modal: środek ekranu; na telefonie pełna szerokość u dołu.
+.modal {
+  margin: auto;
+  width: min(100% - 2 * var(--space-4), var(--dialog-width, 560px));
+
+  .panel {
+    border-radius: var(--radius-lg);
+    max-height: calc(100dvh - 2 * var(--space-6));
+  }
+}
+
+.sm {
+  --dialog-width: 420px;
+}
+
+.lg {
+  --dialog-width: 760px;
+}
+
+// Szuflada: z prawej na tablecie/desktopie, od dołu na telefonie.
+.drawer {
+  margin: 0;
+  inset: auto 0 0;
+  width: 100%;
+  max-height: 92dvh;
+
+  .panel {
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    max-height: 92dvh;
+  }
+
+  @include from($bp-tablet) {
+    inset: 0 0 0 auto;
+    width: min(100%, 520px);
+    height: 100dvh;
+    max-height: 100dvh;
+
+    .panel {
+      height: 100%;
+      max-height: 100dvh;
+      border-radius: 0;
+    }
+  }
+
+  @include motion {
+    &[open] .panel {
+      animation: slide-up var(--duration) var(--ease);
+
+      @include from($bp-tablet) {
+        animation-name: slide-in;
+      }
+    }
+  }
+}
+
+@keyframes slide-up {
+  from {
+    transform: translateY(24px);
+    opacity: 0;
+  }
+}
+
+@keyframes slide-in {
+  from {
+    transform: translateX(32px);
+    opacity: 0;
+  }
+}

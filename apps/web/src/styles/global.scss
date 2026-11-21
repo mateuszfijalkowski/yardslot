@@ -1,4 +1,26 @@
-// Style globalne (reset). Tokeny i motywy jasny/ciemny dojdą w E2 – patrz docs/design/kierunki-wizualne.md.
+// Style globalne: motywy, tokeny, reset, typografia bazowa.
+// Motyw: domyślnie zgodny z systemem; `<html data-theme="light|dark">` wymusza wybór użytkownika.
+@use 'theme.generated' as theme;
+@use 'tokens';
+@use 'mixins' as *;
+
+:root {
+  @include tokens.tokens;
+  @include theme.theme-light;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme='light']) {
+    @include theme.theme-dark;
+    @include tokens.tokens-dark;
+  }
+}
+
+:root[data-theme='dark'] {
+  @include theme.theme-dark;
+  @include tokens.tokens-dark;
+}
+
 *,
 *::before,
 *::after {
@@ -6,17 +28,71 @@
 }
 
 html {
-  color-scheme: light dark;
   -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
 }
 
 body {
   margin: 0;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
-  line-height: 1.5;
+  min-height: 100dvh;
+  background: var(--color-bg);
+  color: var(--color-text);
+  font-family: var(--font-ui);
+  font-size: var(--text-md);
+  line-height: var(--leading-normal);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  margin: 0;
+  line-height: var(--leading-tight);
+}
+
+p {
+  margin: 0;
+}
+
+a {
+  color: var(--color-link);
+  text-underline-offset: 0.15em;
+}
+
+img,
+svg {
+  display: block;
+  max-width: 100%;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+:focus-visible {
+  @include focus-ring;
+}
+
+::selection {
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.visually-hidden {
+  @include visually-hidden;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }

@@ -1,3 +1,4 @@
+import { fileURLToPath } from 'node:url';
 import react from '@vitejs/plugin-react';
 import { defineConfig, loadEnv } from 'vite';
 
@@ -23,6 +24,10 @@ export default defineConfig(({ mode }) => {
     preview: { port: webPort, strictPort: true },
     css: {
       modules: { localsConvention: 'camelCaseOnly' },
+      // W modułach: `@use 'mixins' as *;` bez ścieżek względnych.
+      preprocessorOptions: {
+        scss: { loadPaths: [fileURLToPath(new URL('./src/styles', import.meta.url))] },
+      },
     },
     test: {
       globals: true,

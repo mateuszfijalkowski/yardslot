@@ -1,0 +1,175 @@
+@use 'mixins' as *;
+
+// Checkbox / radio: natywny input (dostępność, klawiatura) ze stylem Sygnału, cel dotyku ≥ 44 px.
+.choice {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--touch-min);
+  cursor: pointer;
+
+  &:has(input:disabled) {
+    cursor: not-allowed;
+    color: var(--color-muted);
+  }
+}
+
+.box {
+  appearance: none;
+  flex: none;
+  display: grid;
+  place-content: center;
+  width: 24px;
+  height: 24px;
+  margin: 0;
+  background: var(--color-surface);
+  border: 2px solid var(--color-border);
+  border-radius: var(--radius-sm);
+  cursor: inherit;
+
+  &:hover:not(:disabled) {
+    border-color: var(--color-text);
+  }
+
+  &:focus-visible {
+    @include focus-ring;
+  }
+
+  &:checked {
+    background: var(--color-primary);
+    border-color: var(--color-on-primary);
+  }
+
+  // Ptaszek rysowany obramowaniem – w kolorze tekstu na żółtym (kontrast ≥ 10:1).
+  &[type='checkbox']:checked::after {
+    content: '';
+    width: 7px;
+    height: 12px;
+    margin-top: -2px;
+    border: solid var(--color-on-primary);
+    border-width: 0 3px 3px 0;
+    transform: rotate(45deg);
+  }
+
+  &[type='radio'] {
+    border-radius: 50%;
+  }
+
+  &[type='radio']:checked::after {
+    content: '';
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: var(--color-on-primary);
+  }
+
+  &[aria-invalid='true'] {
+    border-color: var(--color-danger-solid);
+  }
+
+  &:disabled {
+    background: var(--color-surface2);
+    opacity: 0.6;
+  }
+}
+
+.group {
+  margin: 0;
+  padding: 0;
+  border: 0;
+  min-width: 0;
+  display: grid;
+  gap: var(--space-1);
+}
+
+.legend {
+  padding: 0;
+  margin-bottom: var(--space-1);
+  font-weight: 600;
+}
+
+.legendHidden {
+  @include visually-hidden;
+}
+
+.options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-6);
+
+  &.vertical {
+    flex-direction: column;
+    gap: 0;
+  }
+}
+
+// Przełącznik segmentowy (np. widok dzień/tydzień/miesiąc, typ awizacji, motyw).
+.segmented {
+  display: inline-flex;
+  max-width: 100%;
+  padding: 2px;
+  background: var(--color-surface2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+
+  &.fullWidth {
+    display: flex;
+    width: 100%;
+  }
+}
+
+// Segmenty dopasowane do treści; przy pełnej szerokości – równe.
+.segment {
+  position: relative;
+  flex: 1 0 auto;
+
+  .fullWidth & {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+
+  input {
+    @include visually-hidden;
+  }
+
+  > span {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: var(--space-2);
+    min-height: calc(var(--touch-min) - 6px);
+    padding: 0 var(--space-4);
+    border-radius: var(--radius-sm);
+    font-weight: 600;
+    white-space: nowrap;
+    color: var(--color-muted);
+    cursor: pointer;
+  }
+
+  input:hover + span {
+    color: var(--color-text);
+  }
+
+  input:checked + span {
+    background: var(--color-surface);
+    color: var(--color-text);
+    box-shadow:
+      var(--shadow-1),
+      inset 0 -3px 0 var(--color-primary);
+  }
+
+  input:focus-visible + span {
+    @include focus-ring(0);
+  }
+
+  input:disabled + span {
+    opacity: 0.5;
+    cursor: not-allowed;
+  }
+}
+
+.iconOnlyLabel {
+  @include until($bp-tablet) {
+    @include visually-hidden;
+  }
+}

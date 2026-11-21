@@ -1,31 +1,32 @@
-// Style tymczasowe – zostaną zastąpione tokenami design systemu (styles/_tokens.scss) w E2.
+@use 'mixins' as *;
+
+// Ekran tymczasowy (do E2b: routing i widoki). Już na tokenach design systemu.
 .shell {
   min-height: 100dvh;
   display: grid;
   place-content: center;
-  gap: 0.5rem;
-  padding: 1.5rem;
+  gap: var(--space-2);
+  padding: var(--space-6);
   text-align: center;
 }
 
 .title {
-  margin: 0;
-  font-size: clamp(2rem, 6vw, 3.5rem);
+  @include display-text(clamp(2.5rem, 8vw, 4rem));
 }
 
 .tagline {
-  margin: 0;
+  color: var(--color-muted);
 }
 
 .status {
-  margin-top: 1rem;
+  margin-top: var(--space-4);
 
   // Stan sygnalizowany tekstem, nie tylko kolorem (dostępność).
   &[data-state='ok'] strong {
-    color: #0b6e3a;
+    color: var(--color-success-text);
   }
 
   &[data-state='down'] strong {
-    color: #a1251b;
+    color: var(--color-danger-text);
   }
 }

@@ -14,9 +14,15 @@
     "test:cov": "vitest run --coverage"
   },
   "dependencies": {
+    "@fontsource/barlow": "5.3.0",
+    "@fontsource/barlow-condensed": "5.3.0",
+    "@fontsource/jetbrains-mono": "5.3.0",
+    "@fullcalendar/react": "7.1.5",
     "@yardslot/shared": "workspace:*",
+    "lucide-react": "1.77.0",
     "react": "19.3.1",
-    "react-dom": "19.3.1"
+    "react-dom": "19.3.1",
+    "temporal-polyfill": "1.0.8"
   },
   "devDependencies": {
     "@testing-library/dom": "10.4.2",

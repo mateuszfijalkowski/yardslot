@@ -1,0 +1,33 @@
+@use 'mixins' as *;
+
+// Etykieta: tło tonu + tekst tonu (≥ 4.5:1); ikona w kolorze tekstu, więc też czytelna.
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+  padding: 2px var(--space-2);
+  border-radius: var(--radius-sm);
+  border: var(--border-width) solid transparent;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: 1.4;
+  white-space: nowrap;
+
+  svg {
+    flex: none;
+  }
+}
+
+.lg {
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-md);
+}
+
+@each $tone in success, warning, danger, neutral, info {
+  .#{$tone} {
+    background: var(--color-#{$tone}-bg);
+    color: var(--color-#{$tone}-text);
+    border-color: color-mix(in srgb, var(--color-#{$tone}-solid) 35%, transparent);
+  }
+}

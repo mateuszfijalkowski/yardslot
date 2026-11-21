@@ -1,0 +1,111 @@
+@use 'mixins' as *;
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  min-height: var(--touch);
+  padding: 0 var(--space-5);
+  border: var(--border-width) solid transparent;
+  border-radius: var(--radius);
+  font-size: var(--text-md);
+  font-weight: 600;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  user-select: none;
+
+  @include motion {
+    transition:
+      background-color var(--duration-fast) var(--ease),
+      border-color var(--duration-fast) var(--ease),
+      color var(--duration-fast) var(--ease);
+  }
+
+  &:disabled,
+  &[aria-disabled='true'] {
+    cursor: not-allowed;
+    opacity: 0.55;
+  }
+
+  &[aria-busy='true'] {
+    cursor: progress;
+  }
+}
+
+// Wariant główny: żółć sygnałowa zawsze z ciemnym tekstem (≥ 10:1).
+.primary {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  color: var(--color-on-primary);
+
+  &:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--color-primary-strong);
+    border-color: var(--color-primary-strong);
+  }
+}
+
+.secondary {
+  background: var(--color-surface);
+  border-color: var(--color-border);
+  color: var(--color-text);
+
+  &:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--color-surface2);
+  }
+}
+
+.ghost {
+  background: transparent;
+  color: var(--color-text);
+
+  &:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--color-surface2);
+  }
+}
+
+.danger {
+  background: var(--color-danger-solid);
+  border-color: var(--color-danger-solid);
+  color: var(--color-on-danger);
+
+  &:hover:not(:disabled, [aria-disabled='true']) {
+    filter: brightness(0.92);
+  }
+}
+
+.sm {
+  min-height: var(--touch-min);
+  padding: 0 var(--space-4);
+  font-size: var(--text-sm);
+}
+
+// Duży wariant „bramy”: 56 px, krój nagłówkowy – obsługa w rękawicach, czytelność w słońcu.
+.lg {
+  min-height: var(--touch-gate);
+  padding: 0 var(--space-6);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+}
+
+.fullWidth {
+  width: 100%;
+}
+
+// Przycisk-ikona: kwadrat o boku celu dotyku.
+.iconOnly {
+  padding: 0;
+  width: var(--touch);
+
+  &.sm {
+    width: var(--touch-min);
+  }
+
+  &.lg {
+    width: var(--touch-gate);
+  }
+}
