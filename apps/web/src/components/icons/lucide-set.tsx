@@ -1,5 +1,14 @@
 import {
   ArrowDownToLine,
+  Building,
+  ChartColumn,
+  Download,
+  KeyRound,
+  Lock,
+  ScanLine,
+  Settings,
+  ShieldCheck,
+  Users,
   ArrowUpFromLine,
   Ban,
   Calendar,
@@ -105,6 +114,15 @@ export const lucideIcons: Record<IconName, LucideIcon> = {
   circleFull: Circle,
   phone: Phone,
   mail: Mail,
+  settings: Settings,
+  users: Users,
+  key: KeyRound,
+  lock: Lock,
+  building: Building,
+  scan: ScanLine,
+  download: Download,
+  chart: ChartColumn,
+  shield: ShieldCheck,
 };
 
 /** Ikony, które w lucide trzeba wypełnić (pełne koło = poziom „pełne”). */

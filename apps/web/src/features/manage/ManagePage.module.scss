@@ -1,0 +1,169 @@
+@use 'mixins' as *;
+
+.page {
+  max-width: 1040px;
+  margin: 0 auto;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2) var(--space-4);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-left: 6px solid var(--color-primary);
+  border-radius: var(--radius-lg);
+}
+
+.reference {
+  @include mono;
+
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  overflow-wrap: anywhere;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.layout {
+  display: grid;
+  gap: var(--space-4);
+
+  @include from($bp-tablet) {
+    grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr);
+    align-items: start;
+  }
+}
+
+.main,
+.side {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.dl {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+
+  @include from($bp-tablet) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  div {
+    display: grid;
+    gap: 2px;
+    min-width: 0;
+  }
+
+  dt {
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+.term {
+  font-weight: 700;
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+.mono {
+  @include mono;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.sectionAction {
+  margin-top: var(--space-4);
+}
+
+.sectionActions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+}
+
+.reschedule {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border-subtle);
+}
+
+.subTitle {
+  @include display-text(var(--text-lg));
+}
+
+.rescheduleControls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: var(--space-3) var(--space-5);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.grid2 {
+  display: grid;
+  gap: var(--space-4);
+
+  @include from($bp-tablet) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.qrBox {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+// QR zawsze na białym tle (czytelny dla skanerów także w ciemnym motywie).
+.qr {
+  width: 200px;
+  height: 200px;
+  padding: var(--space-2);
+  background: #fff;
+  border-radius: var(--radius);
+  border: var(--border-width) solid var(--color-border-subtle);
+}
+
+.code {
+  @include mono;
+
+  font-size: var(--text-2xl);
+  font-weight: 700;
+  letter-spacing: 0.15em;
+}
+
+.icsButton {
+  margin-top: var(--space-3);
+}

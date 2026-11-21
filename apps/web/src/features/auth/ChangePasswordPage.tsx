@@ -4,7 +4,8 @@ import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router';
 import { z } from 'zod';
 import { fieldIssues } from '../../api/client';
-import { useChangePassword } from '../../api/queries';
+import { useChangePassword, useMe } from '../../api/queries';
+import { homeFor } from '../../app/navigation';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { Alert, Card } from '../../components/ui/Feedback';
@@ -23,6 +24,8 @@ export function ChangePasswordPage() {
   const navigate = useNavigate();
   const toast = useToast();
   const change = useChangePassword();
+  const { data: user } = useMe();
+  const forced = user?.mustChangePassword ?? false;
   const {
     register,
     handleSubmit,
@@ -36,7 +39,9 @@ export function ChangePasswordPage() {
       {
         onSuccess: () => {
           toast.show({ title: pl.password.changed });
-          void navigate(-1);
+          // Po wymuszonej zmianie – do widoku startowego roli (powrót „wstecz” prowadziłby do logowania).
+          if (forced && user) void navigate(homeFor(user), { replace: true });
+          else void navigate(-1);
         },
         onError: (error) => {
           // Błędy pól z serwera (np. złe obecne hasło) przy właściwych polach.
@@ -54,11 +59,19 @@ export function ChangePasswordPage() {
 
   return (
     <div className={styles.narrow}>
-      <PageHeader title={pl.password.title} description={pl.password.hint} />
+      <PageHeader
+        title={forced ? pl.password.forcedTitle : pl.password.title}
+        description={pl.password.hint}
+      />
+      {forced && <Alert tone="warning" role="status" title={pl.password.forced} />}
       <Card>
         <form className={styles.form} onSubmit={(e) => void onSubmit(e)} noValidate>
           {serverError && <Alert tone="danger" role="alert" title={change.error.message} />}
-          <Field label={pl.password.current} error={errors.currentPassword?.message} required>
+          <Field
+            label={forced ? pl.password.currentTemporary : pl.password.current}
+            error={errors.currentPassword?.message}
+            required
+          >
             <Input
               type="password"
               autoComplete="current-password"

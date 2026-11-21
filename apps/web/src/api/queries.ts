@@ -6,6 +6,9 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import {
+  type AdminUserListQuery,
+  adminUserListResponseSchema,
+  adminUserResponseSchema,
   type AppointmentListQuery,
   appointmentCalendarResponseSchema,
   appointmentEventResponseSchema,
@@ -16,13 +19,25 @@ import {
   availabilityResponseSchema,
   carrierListResponseSchema,
   type ChangePasswordRequest,
+  type ClosureRequest,
+  closureResponseSchema,
   createAppointmentResponseSchema,
   type CreateGuestAppointmentRequest,
+  type CreateUserRequest,
+  type CurrentUser,
   currentUserSchema,
+  type GuestUpdateAppointmentRequest,
   type LoginRequest,
+  manageAppointmentResponseSchema,
   publicYardResponseSchema,
   slotsResponseSchema,
+  temporaryPasswordResponseSchema,
   type UpdateAppointmentRequest,
+  type UpdateOperatingHoursRequest,
+  type UpdateUserRequest,
+  type UpdateYardRequest,
+  yardImpactResponseSchema,
+  yardResponseSchema,
 } from '@yardslot/shared';
 import { z } from 'zod';
 import { api, ApiError, readCookie } from './client';
@@ -89,9 +104,15 @@ export function useLogout() {
 }
 
 export function useChangePassword() {
+  const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: ChangePasswordRequest) =>
       api<void>('/auth/change-password', { method: 'POST', body }),
+    onSuccess: () => {
+      qc.setQueryData<CurrentUser | null>(keys.me, (user) =>
+        user ? { ...user, mustChangePassword: false } : user,
+      );
+    },
   });
 }
 
@@ -267,5 +288,175 @@ export function useAddNote() {
         schema: appointmentNoteResponseSchema,
       }),
     onSuccess: (_note, { id }) => qc.invalidateQueries({ queryKey: keys.notes(id) }),
+  });
+}
+
+// ───────────────────────────── Link zarządzania (gość) ─────────────────────────────
+
+const manageKey = (token: string) => ['public', 'manage', token] as const;
+
+export function useManageAppointment(token: string) {
+  return useQuery({
+    queryKey: manageKey(token),
+    queryFn: () =>
+      api(`/public/appointments/manage/${token}`, { schema: manageAppointmentResponseSchema }),
+    retry: false,
+  });
+}
+
+export function useUpdateManagedAppointment(token: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: GuestUpdateAppointmentRequest) =>
+      api(`/public/appointments/manage/${token}`, {
+        method: 'PATCH',
+        body,
+        schema: manageAppointmentResponseSchema,
+      }),
+    onSuccess: (data) => qc.setQueryData(manageKey(token), data),
+    onSettled: () => qc.invalidateQueries({ queryKey: ['public', 'slots'] }),
+  });
+}
+
+export function useCancelManagedAppointment(token: string) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: () =>
+      api(`/public/appointments/manage/${token}`, {
+        method: 'DELETE',
+        schema: manageAppointmentResponseSchema,
+      }),
+    onSuccess: (data) => qc.setQueryData(manageKey(token), data),
+  });
+}
+
+/** Adres pliku .ics (pobierany bezpośrednio przez przeglądarkę). */
+export const manageIcsUrl = (token: string) => `/api/v1/public/appointments/manage/${token}/ics`;
+
+// ───────────────────────────── Administracja ─────────────────────────────
+
+export function useAdminUsers(query: Partial<AdminUserListQuery>) {
+  return useQuery({
+    queryKey: ['admin', 'users', query],
+    queryFn: () => api('/admin/users', { query, schema: adminUserListResponseSchema }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCreateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: CreateUserRequest) =>
+      api('/admin/users', { method: 'POST', body, schema: temporaryPasswordResponseSchema }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'users'] }),
+  });
+}
+
+export function useUpdateUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: UpdateUserRequest }) =>
+      api(`/admin/users/${id}`, { method: 'PATCH', body, schema: adminUserResponseSchema }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'users'] }),
+  });
+}
+
+export function useResetUserPassword() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api(`/admin/users/${id}/reset-password`, {
+        method: 'POST',
+        schema: temporaryPasswordResponseSchema,
+      }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'users'] }),
+  });
+}
+
+export function useUnlockUser() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) =>
+      api(`/admin/users/${id}/unlock`, { method: 'POST', schema: adminUserResponseSchema }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['admin', 'users'] }),
+  });
+}
+
+/** Plac do konfiguracji (UI obsługuje na start jeden plac – pierwszy z listy). */
+export function useAdminYard() {
+  return useQuery({
+    queryKey: ['admin', 'yard'],
+    queryFn: async () => {
+      const yards = await api('/yards', { schema: z.array(yardResponseSchema) });
+      if (!yards[0]) throw new Error('Brak placu w bazie.');
+      return yards[0];
+    },
+  });
+}
+
+function useYardMutation<TBody>(path: (yardId: string) => string, method: 'PATCH' | 'PUT') {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ yardId, body }: { yardId: string; body: TBody }) =>
+      api(path(yardId), { method, body, schema: yardResponseSchema }),
+    onSuccess: async (yard) => {
+      qc.setQueryData(['admin', 'yard'], yard);
+      await qc.invalidateQueries({ queryKey: ['public'] });
+    },
+  });
+}
+
+export const useUpdateYard = () =>
+  useYardMutation<UpdateYardRequest>((id) => `/admin/yards/${id}`, 'PATCH');
+export const useUpdateOperatingHours = () =>
+  useYardMutation<UpdateOperatingHoursRequest>((id) => `/admin/yards/${id}/operating-hours`, 'PUT');
+
+export function useClosures(yardId: string | undefined, from: string) {
+  return useQuery({
+    queryKey: ['admin', 'closures', yardId, from],
+    queryFn: () =>
+      api(`/yards/${yardId}/closures`, { query: { from }, schema: z.array(closureResponseSchema) }),
+    enabled: yardId !== undefined,
+  });
+}
+
+export function useCreateClosure() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ yardId, body }: { yardId: string; body: ClosureRequest }) =>
+      api(`/admin/yards/${yardId}/closures`, {
+        method: 'POST',
+        body,
+        schema: closureResponseSchema,
+      }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'closures'] });
+      await qc.invalidateQueries({ queryKey: ['public'] });
+    },
+  });
+}
+
+export function useDeleteClosure() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ yardId, id }: { yardId: string; id: string }) =>
+      api<void>(`/admin/yards/${yardId}/closures/${id}`, { method: 'DELETE' }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'closures'] });
+      await qc.invalidateQueries({ queryKey: ['public'] });
+    },
+  });
+}
+
+/** Podgląd wpływu blokady (aktywne awizacje w przedziale). */
+export function useYardImpact(yardId: string | undefined, from: string | null, to: string | null) {
+  return useQuery({
+    queryKey: ['admin', 'impact', yardId, from, to],
+    queryFn: () =>
+      api(`/admin/yards/${yardId}/impact`, {
+        query: { from: from!, to: to! },
+        schema: yardImpactResponseSchema,
+      }),
+    enabled: yardId !== undefined && from !== null && to !== null && from < to,
   });
 }

@@ -1,0 +1,194 @@
+@use 'mixins' as *;
+
+.page {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.filters {
+  display: grid;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+
+  @include from($bp-tablet) {
+    grid-template-columns: 2fr 1fr 1fr;
+    align-items: end;
+  }
+}
+
+.person {
+  display: grid;
+  gap: 2px;
+  min-width: 0;
+
+  span {
+    overflow-wrap: anywhere;
+  }
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.mono {
+  @include mono;
+}
+
+.badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.modalForm {
+  display: grid;
+  gap: var(--space-4);
+}
+
+.grid2 {
+  display: grid;
+  gap: var(--space-4);
+
+  @include from($bp-tablet) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.inlineActions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: var(--border-width) solid var(--color-border-subtle);
+}
+
+// Hasło tymczasowe: duże, krojem maszynowym, łatwe do przepisania.
+.password {
+  @include mono;
+
+  padding: var(--space-4);
+  border-radius: var(--radius);
+  background: var(--color-surface2);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-align: center;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+
+.yardLayout {
+  display: grid;
+  gap: var(--space-4);
+
+  @include from($bp-desktop) {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.column {
+  display: grid;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.rulesGrid {
+  display: grid;
+  gap: var(--space-4);
+
+  @include from($bp-tablet) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.preview {
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+  font-weight: 600;
+}
+
+.cardActions {
+  display: flex;
+  justify-content: flex-end;
+  margin-top: var(--space-3);
+}
+
+.hoursTable {
+  width: 100%;
+  border-collapse: collapse;
+  margin-top: var(--space-3);
+
+  th,
+  td {
+    padding: var(--space-1) var(--space-2) var(--space-1) 0;
+    text-align: left;
+    vertical-align: middle;
+  }
+
+  thead th {
+    color: var(--color-muted);
+    font-size: var(--text-sm);
+    font-weight: 600;
+  }
+
+  tbody th {
+    text-transform: uppercase;
+    font-weight: 700;
+    width: 3.5rem;
+  }
+
+  td:last-child {
+    width: 4rem;
+  }
+}
+
+.closures {
+  display: grid;
+  gap: var(--space-2);
+  margin: var(--space-3) 0 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--space-3);
+    padding: var(--space-2) var(--space-3);
+    border: var(--border-width) solid var(--color-border-subtle);
+    border-left: 6px solid var(--color-neutral-solid);
+    border-radius: var(--radius);
+
+    > span {
+      display: grid;
+      gap: 2px;
+      min-width: 0;
+    }
+  }
+}
+
+.closureForm {
+  display: grid;
+  gap: var(--space-3);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: var(--border-width) solid var(--color-border-subtle);
+}
+
+.subTitle {
+  @include display-text(var(--text-lg));
+}
+
+.impactList {
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-5);
+}

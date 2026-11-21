@@ -9,6 +9,7 @@ const user = (role: CurrentUser['role']): CurrentUser => ({
   lastName: 'B',
   role,
   carrierCompanyId: null,
+  mustChangePassword: false,
 });
 
 describe('availableActions – lustro maszyny stanów i RBAC', () => {

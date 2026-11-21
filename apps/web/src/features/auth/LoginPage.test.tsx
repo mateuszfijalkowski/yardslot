@@ -39,6 +39,7 @@ const SESSION = {
     lastName: 'Testowa',
     role: 'DISPATCHER',
     carrierCompanyId: null,
+    mustChangePassword: false,
   },
   accessTokenExpiresAt: '2026-12-01T10:15:00.000Z',
 };

@@ -13,6 +13,8 @@ interface VinListFieldProps {
   expected: number;
   required: boolean;
   error?: string | undefined;
+  /** Własna podpowiedź dla dostawy (domyślnie: „uzupełnisz później przez link z maila”). */
+  deliveryHint?: string;
 }
 
 function problem(item: VinListItem): { kind: 'error' | 'warning'; text: string } | null {
@@ -32,6 +34,7 @@ export function VinListField({
   expected,
   required,
   error,
+  deliveryHint = pl.booking.vinsHintDelivery,
 }: VinListFieldProps) {
   const lines = splitVinText(value);
   const analysis = analyzeVinList(lines);
@@ -41,7 +44,7 @@ export function VinListField({
     <div className={styles.wrap}>
       <Field
         label={pl.booking.vins}
-        hint={required ? pl.booking.vinsHintPickup(expected) : pl.booking.vinsHintDelivery}
+        hint={required ? pl.booking.vinsHintPickup(expected) : deliveryHint}
         error={error}
         required={required}
         optional={!required}

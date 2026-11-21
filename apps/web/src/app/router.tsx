@@ -36,6 +36,13 @@ export const routes: RouteObject[] = [
         }),
       },
       {
+        // Link z maila gościa – token w ścieżce (nagłówek Referrer-Policy: no-referrer w helmet).
+        path: 'zarzadzaj/:token',
+        lazy: async () => ({
+          Component: (await import('../features/manage/ManagePage')).ManagePage,
+        }),
+      },
+      {
         path: 'logowanie',
         lazy: async () => ({ Component: (await import('../features/auth/LoginPage')).LoginPage }),
       },
@@ -102,6 +109,33 @@ export const routes: RouteObject[] = [
             path: 'awizacje',
             lazy: async () => ({
               Component: (await import('../features/dispatcher/AppointmentsPage')).AppointmentsPage,
+            }),
+          },
+        ],
+      },
+      {
+        path: 'admin',
+        lazy: async () => {
+          const { AdminLayout } = await import('../features/admin/AdminLayout');
+          return {
+            Component: () => (
+              <RequireRole roles={['ADMIN']}>
+                <AdminLayout />
+              </RequireRole>
+            ),
+          };
+        },
+        children: [
+          {
+            index: true,
+            lazy: async () => ({
+              Component: (await import('../features/admin/UsersPage')).UsersPage,
+            }),
+          },
+          {
+            path: 'plac',
+            lazy: async () => ({
+              Component: (await import('../features/admin/YardPage')).YardPage,
             }),
           },
         ],

@@ -22,6 +22,9 @@ export function navItemsFor(user: CurrentUser | null | undefined): NavItem[] {
     }
     items.push({ to: '/panel/awizacje', label: pl.nav.appointments, icon: 'viewList' });
   }
+  if (user.role === 'ADMIN') {
+    items.push({ to: '/admin', label: pl.nav.admin, icon: 'settings' });
+  }
   return items;
 }
 

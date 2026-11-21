@@ -23,6 +23,10 @@ export function RequireRole({
     const next = encodeURIComponent(location.pathname + location.search);
     return <Navigate to={`/logowanie?next=${next}`} replace />;
   }
+  // Hasło tymczasowe od admina: najpierw zmiana hasła (API i tak blokuje inne trasy – 403).
+  if (user.mustChangePassword && location.pathname !== '/konto/haslo') {
+    return <Navigate to="/konto/haslo" replace />;
+  }
   if (roles && user.role !== 'ADMIN' && !roles.includes(user.role)) return <ForbiddenPage />;
   return <>{children}</>;
 }

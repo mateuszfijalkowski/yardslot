@@ -1,36 +1,18 @@
-import QRCode from 'qrcode';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Link } from 'react-router';
-import { usePublicYard } from '../../api/queries';
+import { manageIcsUrl, usePublicYard } from '../../api/queries';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Badge, StatusBadge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
+import { Button, LinkButton } from '../../components/ui/Button';
 import { Alert, Card, EmptyState } from '../../components/ui/Feedback';
 import { useToast } from '../../components/ui/toast-context';
+import { useQrCode } from '../../hooks/useQrCode';
 import { pl } from '../../i18n/pl';
 import { formatRange } from '../../lib/time';
 import styles from './ConfirmationPage.module.scss';
 import { readConfirmation } from './confirmation-storage';
 
 const t = pl.confirmation;
-
-/** Kod QR jako SVG (data URI) – zawiera wyłącznie kod wjazdu, bez danych osobowych. */
-function useQrCode(value: string | undefined): string | null {
-  const [src, setSrc] = useState<string | null>(null);
-  useEffect(() => {
-    if (!value) return;
-    let cancelled = false;
-    void QRCode.toString(value, { type: 'svg', margin: 1, errorCorrectionLevel: 'M' }).then(
-      (svg) => {
-        if (!cancelled) setSrc(`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`);
-      },
-    );
-    return () => {
-      cancelled = true;
-    };
-  }, [value]);
-  return src;
-}
 
 export function ConfirmationPage() {
   const [data] = useState(readConfirmation);
@@ -63,6 +45,7 @@ export function ConfirmationPage() {
       <PageHeader title={t.title} description={t.lead} />
       <Alert tone="success" role="status" title={`${t.reference}: ${data.referenceNumber}`}>
         <p>{t.nextSteps}</p>
+        <p>{t.emailInfo(data.contactEmail)}</p>
       </Alert>
 
       <div className={styles.layout}>
@@ -128,6 +111,18 @@ export function ConfirmationPage() {
           </div>
         </Card>
       </div>
+
+      <Card title={t.manageTitle} headingLevel={2}>
+        <p className={styles.muted}>{t.manageHint}</p>
+        <div className={styles.manageActions}>
+          <LinkButton to={`/zarzadzaj/${data.manageToken}`} variant="primary" iconStart="edit">
+            {t.manage}
+          </LinkButton>
+          <LinkButton href={manageIcsUrl(data.manageToken)} download iconStart="calendar">
+            {t.addToCalendar}
+          </LinkButton>
+        </div>
+      </Card>
 
       <p className={styles.more}>
         <Link to="/">{t.another}</Link>

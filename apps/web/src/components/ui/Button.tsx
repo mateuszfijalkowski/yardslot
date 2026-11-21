@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes, ReactNode, Ref } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ReactNode, Ref } from 'react';
+import { Link } from 'react-router';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/names';
 import styles from './Button.module.scss';
@@ -91,5 +92,50 @@ export function IconButton({
     >
       <Icon name={icon} size={ICON_SIZE[size]} />
     </Button>
+  );
+}
+
+export interface LinkButtonProps extends AnchorHTMLAttributes<HTMLAnchorElement> {
+  /** Adres w aplikacji (nawigacja routera) – albo `href` dla zasobu spoza SPA (np. plik .ics). */
+  to?: string;
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  iconStart?: IconName;
+  fullWidth?: boolean;
+  children?: ReactNode;
+}
+
+/** Link wyglądający jak przycisk – dla nawigacji i pobierania plików (semantycznie to link). */
+export function LinkButton({
+  to,
+  variant = 'secondary',
+  size = 'md',
+  iconStart,
+  fullWidth = false,
+  className,
+  children,
+  ...rest
+}: LinkButtonProps) {
+  const classes = cx(
+    styles.button,
+    styles[variant],
+    styles[size],
+    fullWidth && styles.fullWidth,
+    className,
+  );
+  const content = (
+    <>
+      {iconStart && <Icon name={iconStart} size={ICON_SIZE[size]} />}
+      {children}
+    </>
+  );
+  return to ? (
+    <Link to={to} className={classes} {...rest}>
+      {content}
+    </Link>
+  ) : (
+    <a className={classes} {...rest}>
+      {content}
+    </a>
   );
 }

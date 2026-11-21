@@ -62,6 +62,16 @@ export const ICON_NAMES = [
   // Kontakt
   'phone',
   'mail',
+  // Administracja, brama, raporty
+  'settings',
+  'users',
+  'key',
+  'lock',
+  'building',
+  'scan',
+  'download',
+  'chart',
+  'shield',
 ] as const;
 
 export type IconName = (typeof ICON_NAMES)[number];
