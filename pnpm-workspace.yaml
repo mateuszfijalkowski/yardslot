@@ -10,6 +10,12 @@ allowBuilds:
   '@scarf/scarf': false
   # Opcjonalny watcher sass – ma gotowe binaria; skrypt tylko kompiluje ze źródeł (zbędne).
   '@parcel/watcher': false
+  # Prisma: postinstall pobiera binarkę schema engine (migracje); preinstall sprawdza wersję Node.
+  '@prisma/engines': true
+  prisma: true
+  # esbuild (przez tsx): binarka przychodzi jako opcjonalna zależność @esbuild/<platforma>,
+  # postinstall tylko ją weryfikuje – zbędny.
+  esbuild: false
 
 # nestjs-zod 5.6.0 deklaruje peer @nestjs/* ^11, a projekt używa NestJS 12.
 # Zgodność zweryfikowana testami (apps/api/test/nestjs-zod-compat.e2e-spec.ts) – patrz ADR 0006.

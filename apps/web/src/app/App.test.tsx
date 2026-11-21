@@ -15,6 +15,7 @@ const healthyBody = {
   uptimeSeconds: 5,
   timestamp: '2026-11-21T12:00:00.000Z',
   version: 'test',
+  checks: { database: 'up' },
 };
 
 describe('App', () => {

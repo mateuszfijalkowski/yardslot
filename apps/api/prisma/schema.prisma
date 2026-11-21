@@ -1,0 +1,335 @@
+// YardSlot – model danych (PostgreSQL 18, Prisma 7).
+// Konwencje:
+// - identyfikatory UUIDv7 (uporządkowane w czasie → lepsza lokalność indeksów niż v4),
+// - wszystkie momenty w czasie jako `timestamptz` (UTC); logika w strefie placu (`Yard.timezone`),
+// - daty kalendarzowe bez godziny (ważność umowy/OCP) jako `date`,
+// - reguły placu to dane edytowane przez admina, nie stałe w kodzie.
+// Ograniczenia CHECK, których Prisma nie wyraża w schemacie, są dopisane w migracji SQL.
+
+generator client {
+  provider            = "prisma-client"
+  output              = "../src/generated/prisma"
+  moduleFormat        = "esm"
+  importFileExtension = "js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+// ───────────────────────────── Enumy (lustro packages/shared/src/enums) ─────────────────────────────
+
+enum UserRole {
+  CARRIER
+  GATE
+  DISPATCHER
+  ADMIN
+}
+
+enum CarrierCompanyStatus {
+  ACTIVE
+  SUSPENDED
+}
+
+enum AppointmentType {
+  DELIVERY
+  PICKUP
+}
+
+enum AppointmentStatus {
+  PENDING_VERIFICATION
+  CONFIRMED
+  CHECKED_IN
+  COMPLETED
+  REJECTED
+  CANCELLED
+  NO_SHOW
+}
+
+/// Kto wykonał akcję na awizacji.
+enum ActorType {
+  GUEST
+  USER
+  SYSTEM
+}
+
+enum AppointmentAction {
+  CREATED
+  UPDATED
+  RESCHEDULED
+  APPROVED
+  REJECTED
+  CANCELLED
+  CHECKED_IN
+  CHECKED_OUT
+  MARKED_NO_SHOW
+}
+
+// ───────────────────────────── Użytkownicy i sesje ─────────────────────────────
+
+model User {
+  id                String    @id @default(uuid(7)) @db.Uuid
+  /// Zapisywany małymi literami (normalizacja w kodzie).
+  email             String    @unique
+  passwordHash      String
+  firstName         String
+  lastName          String
+  role              UserRole
+  carrierCompanyId  String?   @db.Uuid
+  isActive          Boolean   @default(true)
+  failedLoginCount  Int       @default(0)
+  lockedUntil       DateTime? @db.Timestamptz(3)
+  lastLoginAt       DateTime? @db.Timestamptz(3)
+  passwordChangedAt DateTime? @db.Timestamptz(3)
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  updatedAt         DateTime  @updatedAt @db.Timestamptz(3)
+
+  carrierCompany      CarrierCompany?    @relation(fields: [carrierCompanyId], references: [id], onDelete: Restrict)
+  sessions            Session[]
+  notes               AppointmentNote[]
+  events              AppointmentEvent[]
+  auditLogs           AuditLog[]
+  createdAppointments Appointment[]      @relation("AppointmentCreatedBy")
+  createdClosures     Closure[]
+
+  @@index([carrierCompanyId])
+}
+
+/// Sesja logowania = rodzina refresh tokenów. Token ma postać `<sessionId>.<sekret>`,
+/// w bazie tylko hash bieżącego sekretu. Sekret niezgodny z bieżącym = ponowne użycie
+/// starego tokenu → unieważnienie całej sesji.
+model Session {
+  id               String    @id @default(uuid(7)) @db.Uuid
+  userId           String    @db.Uuid
+  refreshTokenHash String
+  userAgent        String?
+  ip               String?
+  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
+  lastUsedAt       DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt        DateTime  @db.Timestamptz(3)
+  revokedAt        DateTime? @db.Timestamptz(3)
+  revokedReason    String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ───────────────────────────── Przewoźnicy ─────────────────────────────
+
+model CarrierCompany {
+  id                 String               @id @default(uuid(7)) @db.Uuid
+  name               String
+  /// 10 cyfr, bez separatorów, z poprawną sumą kontrolną.
+  nip                String               @unique
+  status             CarrierCompanyStatus @default(ACTIVE)
+  contractValidUntil DateTime             @db.Date
+  ocpInsurer         String
+  ocpPolicyNumber    String
+  /// Suma ubezpieczenia OCP w PLN.
+  ocpSumInsured      Decimal              @db.Decimal(14, 2)
+  ocpValidUntil      DateTime             @db.Date
+  contactEmail       String
+  phone              String
+  notes              String?
+  createdAt          DateTime             @default(now()) @db.Timestamptz(3)
+  updatedAt          DateTime             @updatedAt @db.Timestamptz(3)
+
+  users        User[]
+  drivers      CarrierDriver[]
+  trucks       CarrierTruck[]
+  appointments Appointment[]
+}
+
+model CarrierDriver {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  carrierCompanyId String   @db.Uuid
+  name             String
+  phone            String
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  carrierCompany CarrierCompany @relation(fields: [carrierCompanyId], references: [id], onDelete: Cascade)
+
+  @@index([carrierCompanyId])
+}
+
+model CarrierTruck {
+  id               String   @id @default(uuid(7)) @db.Uuid
+  carrierCompanyId String   @db.Uuid
+  truckPlate       String
+  trailerPlate     String?
+  createdAt        DateTime @default(now()) @db.Timestamptz(3)
+
+  carrierCompany CarrierCompany @relation(fields: [carrierCompanyId], references: [id], onDelete: Cascade)
+
+  @@index([carrierCompanyId])
+}
+
+// ───────────────────────────── Plac i reguły dostępności ─────────────────────────────
+
+model Yard {
+  id                        String   @id @default(uuid(7)) @db.Uuid
+  name                      String
+  /// Strefa IANA, np. `Europe/Warsaw`.
+  timezone                  String
+  address                   String
+  isActive                  Boolean  @default(true)
+  /// `null` = brak limitu lawet jednocześnie.
+  maxConcurrentTrucks       Int?
+  baseHandlingMinutes       Int
+  /// `null` = stały czas obsługi (tylko `baseHandlingMinutes`).
+  minutesPerVehicle         Int?
+  slotGranularityMinutes    Int
+  maxVehiclesPerAppointment Int
+  bookingHorizonDays        Int
+  minLeadTimeHours          Int
+  cancellationCutoffHours   Int
+  lateToleranceMinutes      Int
+  noShowAfterMinutes        Int
+  /// RODO: po ilu dniach od awizacji anonimizujemy dane kontaktowe gościa.
+  guestDataRetentionDays    Int      @default(90)
+  createdAt                 DateTime @default(now()) @db.Timestamptz(3)
+  updatedAt                 DateTime @updatedAt @db.Timestamptz(3)
+
+  operatingHours OperatingHours[]
+  closures       Closure[]
+  appointments   Appointment[]
+}
+
+/// Jedno okno pracy na dzień tygodnia (decyzja z E1). Przerwy jednorazowe = `Closure`.
+/// Godziny jako minuty od północy czasu lokalnego placu (API: "HH:mm").
+model OperatingHours {
+  id             String  @id @default(uuid(7)) @db.Uuid
+  yardId         String  @db.Uuid
+  /// ISO 8601: 1 = poniedziałek … 7 = niedziela.
+  weekday        Int
+  isClosed       Boolean @default(false)
+  opensAtMinute  Int?
+  closesAtMinute Int?
+
+  yard Yard @relation(fields: [yardId], references: [id], onDelete: Cascade)
+
+  @@unique([yardId, weekday])
+}
+
+model Closure {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  yardId      String   @db.Uuid
+  startsAt    DateTime @db.Timestamptz(3)
+  endsAt      DateTime @db.Timestamptz(3)
+  reason      String
+  createdById String?  @db.Uuid
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  yard      Yard  @relation(fields: [yardId], references: [id], onDelete: Cascade)
+  createdBy User? @relation(fields: [createdById], references: [id], onDelete: SetNull)
+
+  @@index([yardId, startsAt])
+}
+
+// ───────────────────────────── Awizacje ─────────────────────────────
+
+model Appointment {
+  id                   String            @id @default(uuid(7)) @db.Uuid
+  /// Np. `YS-2026-000123` (licznik roczny w `ReferenceCounter`).
+  referenceNumber      String            @unique
+  yardId               String            @db.Uuid
+  type                 AppointmentType
+  status               AppointmentStatus
+  startAt              DateTime          @db.Timestamptz(3)
+  endAt                DateTime          @db.Timestamptz(3)
+  vehicleCount         Int
+  documentNumber       String
+  /// PICKUP: wymagane, liczba = vehicleCount. DELIVERY: opcjonalne do czasu przyjazdu.
+  vins                 String[]
+  truckPlate           String
+  trailerPlate         String?
+  driverName           String?
+  driverPhone          String?
+  contactName          String
+  contactEmail         String
+  /// Gość podaje nazwę firmy tekstem; przewoźnik z kontem ma `carrierCompanyId`.
+  companyName          String?
+  carrierCompanyId     String?           @db.Uuid
+  createdByUserId      String?           @db.Uuid
+  carrierNote          String?
+  arrivedLate          Boolean           @default(false)
+  checkedInAt          DateTime?         @db.Timestamptz(3)
+  completedAt          DateTime?         @db.Timestamptz(3)
+  cancelledAt          DateTime?         @db.Timestamptz(3)
+  /// SHA-256 tokenu z linku dla gościa (sam token tylko w mailu).
+  manageTokenHash      String?           @unique
+  manageTokenExpiresAt DateTime?         @db.Timestamptz(3)
+  /// Krótki kod do QR – bez danych osobowych.
+  checkInCode          String            @unique
+  reminderSentAt       DateTime?         @db.Timestamptz(3)
+  anonymizedAt         DateTime?         @db.Timestamptz(3)
+  createdAt            DateTime          @default(now()) @db.Timestamptz(3)
+  updatedAt            DateTime          @updatedAt @db.Timestamptz(3)
+
+  yard           Yard               @relation(fields: [yardId], references: [id], onDelete: Restrict)
+  carrierCompany CarrierCompany?    @relation(fields: [carrierCompanyId], references: [id], onDelete: Restrict)
+  createdBy      User?              @relation("AppointmentCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
+  notes          AppointmentNote[]
+  events         AppointmentEvent[]
+
+  @@index([yardId, startAt])
+  @@index([status])
+  @@index([carrierCompanyId, startAt])
+}
+
+model ReferenceCounter {
+  year      Int @id
+  lastValue Int @default(0)
+}
+
+model AppointmentNote {
+  id            String   @id @default(uuid(7)) @db.Uuid
+  appointmentId String   @db.Uuid
+  authorId      String   @db.Uuid
+  body          String
+  createdAt     DateTime @default(now()) @db.Timestamptz(3)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  author      User        @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([appointmentId, createdAt])
+}
+
+model AppointmentEvent {
+  id            String             @id @default(uuid(7)) @db.Uuid
+  appointmentId String             @db.Uuid
+  actorUserId   String?            @db.Uuid
+  actorType     ActorType
+  action        AppointmentAction
+  fromStatus    AppointmentStatus?
+  toStatus      AppointmentStatus?
+  reason        String?
+  metadata      Json               @default("{}")
+  createdAt     DateTime           @default(now()) @db.Timestamptz(3)
+
+  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  actor       User?       @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([appointmentId, createdAt])
+}
+
+// ───────────────────────────── Audyt ─────────────────────────────
+
+model AuditLog {
+  id          String   @id @default(uuid(7)) @db.Uuid
+  actorUserId String?  @db.Uuid
+  /// Np. `auth.login.succeeded`, `yard.updated`, `closure.created`.
+  action      String
+  entityType  String
+  entityId    String?
+  ip          String?
+  metadata    Json     @default("{}")
+  createdAt   DateTime @default(now()) @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorUserId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([entityType, entityId])
+  @@index([actorUserId, createdAt])
+}

@@ -8,6 +8,9 @@ build/
 *.tsbuildinfo
 .vite/
 
+# Kod generowany (Prisma Client – `pnpm codegen`)
+apps/api/src/generated/
+
 # Testy i raporty
 coverage/
 e2e/test-results/

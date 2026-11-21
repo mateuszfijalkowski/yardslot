@@ -5,6 +5,7 @@ import { ZodSerializerInterceptor } from 'nestjs-zod';
 import { AppZodValidationPipe } from './common/validation/zod-validation.pipe.js';
 import { validateEnv } from './config/env.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { PrismaModule } from './modules/prisma/prisma.module.js';
 
 @Module({
   imports: [
@@ -15,6 +16,7 @@ import { HealthModule } from './modules/health/health.module.js';
       envFilePath: ['.env', '../../.env'],
       validate: validateEnv,
     }),
+    PrismaModule,
     HealthModule,
   ],
   providers: [

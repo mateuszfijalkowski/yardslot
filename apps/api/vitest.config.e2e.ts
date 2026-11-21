@@ -6,6 +6,7 @@ export default defineConfig({
     globals: true,
     root: './',
     include: ['test/**/*.e2e-spec.ts'],
+    globalSetup: ['./test/global-setup.ts'],
     env: testEnv,
     // Testy e2e współdzielą bazę testową – uruchamiamy pliki sekwencyjnie.
     fileParallelism: false,

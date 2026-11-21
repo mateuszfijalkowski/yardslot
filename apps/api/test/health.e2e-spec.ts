@@ -18,6 +18,7 @@ describe('GET /api/health (e2e)', () => {
     const res = await request(app.getHttpServer()).get('/api/health').expect(200);
     expect(healthResponseSchema.safeParse(res.body).success).toBe(true);
     expect(res.body.status).toBe('ok');
+    expect(res.body.checks.database).toBe('up');
   });
 
   it('nie jest dostępny pod ścieżką wersjonowaną', async () => {
