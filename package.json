@@ -23,6 +23,7 @@
     "test": "pnpm codegen && pnpm -r --filter !@yardslot/e2e test",
     "test:cov": "pnpm codegen && pnpm -r --filter !@yardslot/e2e test:cov",
     "test:e2e:api": "pnpm codegen && pnpm --filter @yardslot/api test:e2e",
+    "test:e2e:api:cov": "pnpm codegen && pnpm --filter @yardslot/api test:e2e:cov",
     "test:e2e": "pnpm --filter @yardslot/e2e test",
     "infra:up": "docker compose up -d",
     "infra:down": "docker compose down",

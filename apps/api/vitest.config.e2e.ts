@@ -10,5 +10,13 @@ export default defineConfig({
     env: testEnv,
     // Testy e2e współdzielą bazę testową – uruchamiamy pliki sekwencyjnie.
     fileParallelism: false,
+    // Pokrycie z testów e2e (serwisy, kontrolery, guardy – testowane przez HTTP).
+    coverage: {
+      provider: 'v8',
+      include: ['src/**/*.ts'],
+      exclude: ['src/**/*.spec.ts', 'src/main.ts', 'src/generated/**'],
+      reporter: ['text-summary', 'lcov'],
+      reportsDirectory: './coverage/e2e',
+    },
   },
 });

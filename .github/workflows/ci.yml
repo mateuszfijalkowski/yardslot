@@ -76,8 +76,8 @@ jobs:
       - name: Unit tests (+ pokrycie)
         run: pnpm test:cov
 
-      - name: E2E API (PostgreSQL + Redis)
-        run: pnpm test:e2e:api
+      - name: E2E API (PostgreSQL + Redis, + pokrycie)
+        run: pnpm test:e2e:api:cov
 
       - name: Build
         run: pnpm build
