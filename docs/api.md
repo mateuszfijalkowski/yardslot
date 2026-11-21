@@ -17,25 +17,26 @@
 
 ## Konwencje
 
-| Element                        | Zasada                                                                                                                                                    |
-| ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Format błędu                   | `{ statusCode, code, message, details? }` – `message` po polsku, `code` stały (do obsługi w kodzie)                                                       |
-| Błąd walidacji                 | **422** `VALIDATION_FAILED`, `details: [{ path, code, message }]`                                                                                         |
-| Konflikt terminu               | **409** `SLOT_UNAVAILABLE`, `details: { reason, suggestions: [{ startAt, endAt, remainingCapacity }] }`                                                   |
-| Niedozwolona zmiana statusu    | **409** `INVALID_STATUS_TRANSITION`, `details: { error, status }`                                                                                         |
-| Uwierzytelnienie / uprawnienia | 401 `UNAUTHENTICATED` · `SESSION_EXPIRED` · `INVALID_CREDENTIALS` · `ACCOUNT_LOCKED`; 403 `FORBIDDEN` · `CSRF_TOKEN_INVALID` · `PASSWORD_CHANGE_REQUIRED` |
-| Link zarządzania               | 404 `NOT_FOUND` (nieznany token), 410 `LINK_EXPIRED` (wygasły lub dane usunięte)                                                                          |
-| Limit żądań                    | 429 `TOO_MANY_REQUESTS` (logowanie 10/min, formularz publiczny 10/min, ogólnie 300/min na IP)                                                             |
-| Paginacja                      | `?page=&pageSize=` (maks. 100) → `{ items, page, pageSize, total }`                                                                                       |
-| Daty                           | ISO 8601 ze strefą (`2026-12-01T08:00:00+01:00`); dni `YYYY-MM-DD` w strefie placu                                                                        |
-| Odpowiedzi                     | serializowane przez schemat zod – pola spoza schematu są wycinane                                                                                         |
+| Element                         | Zasada                                                                                                                                                    |
+| ------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Format błędu                    | `{ statusCode, code, message, details? }` – `message` po polsku, `code` stały (do obsługi w kodzie)                                                       |
+| Błąd walidacji                  | **422** `VALIDATION_FAILED`, `details: [{ path, code, message }]`                                                                                         |
+| Konflikt terminu                | **409** `SLOT_UNAVAILABLE`, `details: { reason, suggestions: [{ startAt, endAt, remainingCapacity }] }`                                                   |
+| Niedozwolona zmiana statusu     | **409** `INVALID_STATUS_TRANSITION`, `details: { error, status }`                                                                                         |
+| Uwierzytelnienie / uprawnienia  | 401 `UNAUTHENTICATED` · `SESSION_EXPIRED` · `INVALID_CREDENTIALS` · `ACCOUNT_LOCKED`; 403 `FORBIDDEN` · `CSRF_TOKEN_INVALID` · `PASSWORD_CHANGE_REQUIRED` |
+| Przewoźnik bez ważnej umowy/OCP | **409** `CARRIER_NOT_ELIGIBLE`, `details: { problems: [SUSPENDED, CONTRACT_EXPIRED, OCP_EXPIRED] }`                                                       |
+| Link zarządzania                | 404 `NOT_FOUND` (nieznany token), 410 `LINK_EXPIRED` (wygasły lub dane usunięte)                                                                          |
+| Limit żądań                     | 429 `TOO_MANY_REQUESTS` (logowanie 10/min, formularz publiczny 10/min, ogólnie 300/min na IP)                                                             |
+| Paginacja                       | `?page=&pageSize=` (maks. 100) → `{ items, page, pageSize, total }`                                                                                       |
+| Daty                            | ISO 8601 ze strefą (`2026-12-01T08:00:00+01:00`); dni `YYYY-MM-DD` w strefie placu                                                                        |
+| Odpowiedzi                      | serializowane przez schemat zod – pola spoza schematu są wycinane                                                                                         |
 
 Powody `SLOT_UNAVAILABLE`: `IN_PAST_OR_TOO_SOON`, `BEYOND_HORIZON`, `OFF_GRID`,
 `OUTSIDE_OPERATING_HOURS`, `CLOSURE`, `CAPACITY`.
 
 ## Endpointy
 
-Stan na E3.
+Stan na E4.
 
 | Metoda           | Ścieżka (`/api/v1` …)                            | Opis                                                                          | Dostęp               | Etap   |
 | ---------------- | ------------------------------------------------ | ----------------------------------------------------------------------------- | -------------------- | ------ |
@@ -64,8 +65,14 @@ Stan na E3.
 | GET/POST/PATCH   | `/admin/users[/:id]`                             | konta: lista, nowe (hasło tymczasowe), edycja                                 | ADMIN                | ✅ E3  |
 | POST             | `/admin/users/:id/{reset-password,unlock}`       | nowe hasło tymczasowe, zdjęcie blokady                                        | ADMIN                | ✅ E3  |
 | GET              | `/admin/yards/:id/impact?from&to`                | aktywne awizacje kolidujące z planowaną blokadą                               | ADMIN                | ✅ E3  |
-| —                | `/admin/carriers`, `/admin/audit-log`            | administracja                                                                 | ADMIN                | E4     |
-| —                | `/carrier/*`                                     | panel przewoźnika                                                             | CARRIER              | E4     |
-| GET              | `/appointments/export.csv`                       | eksport CSV                                                                   | DISPATCHER           | E4     |
-| GET              | `/public/events` · `/staff/events`               | SSE                                                                           | publiczny / personel | E4     |
+| GET/POST/PATCH   | `/admin/carriers[/:id]`                          | firmy przewozowe: umowa, OCP, status + ocena rezerwacji                       | ADMIN                | ✅ E4  |
+| GET              | `/admin/audit-log` · `/admin/audit-log/actions`  | log audytu (filtry, prefiks akcji `auth.*`)                                   | ADMIN                | ✅ E4  |
+| GET              | `/carrier/company`                               | moja firma: umowa, OCP, ostrzeżenia                                           | CARRIER              | ✅ E4  |
+| GET/POST         | `/carrier/appointments`                          | moje awizacje / nowa (auto-potwierdzenie albo 409)                            | CARRIER              | ✅ E4  |
+| GET/PATCH        | `/carrier/appointments/:id`                      | szczegóły / zmiana (tylko własne – IDOR → 404)                                | CARRIER              | ✅ E4  |
+| POST             | `/carrier/appointments/:id/cancel`               | anulowanie do terminu zmian                                                   | CARRIER              | ✅ E4  |
+| GET/POST/PUT/DEL | `/carrier/{drivers,trucks}[/:id]`                | zapisani kierowcy i lawety                                                    | CARRIER              | ✅ E4  |
+| POST             | `/appointments/:id/remove-vehicle`               | laweta nie zabrała auta (VIN, powód)                                          | GATE, DISPATCHER     | ✅ E4  |
+| GET              | `/appointments/export.csv`                       | eksport CSV (filtry listy, `;`, BOM)                                          | DISPATCHER           | ✅ E4  |
+| GET              | `/public/events` · `/staff/events`               | SSE (ADR 0013)                                                                | publiczny / personel | ✅ E4  |
 | GET              | `/stats/*`                                       | statystyki                                                                    | ADMIN                | E5     |
