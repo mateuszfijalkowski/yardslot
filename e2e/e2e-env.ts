@@ -25,3 +25,9 @@ export const E2E_ENV = {
   SEED_DEMO_PASSWORD: DEMO_PASSWORD,
   PRISMA_HIDE_UPDATE_MESSAGE: '1',
 } as const;
+
+/**
+ * API w trybie `test`: limit żądań (10 rezerwacji/min z IP) wyłączony – wiele rezerwacji testowych
+ * z jednego adresu. Sam limit sprawdzają testy e2e API (`apps/api/test/auth.e2e-spec.ts`).
+ */
+export const E2E_API_ENV = { ...E2E_ENV, NODE_ENV: 'test' } as const;

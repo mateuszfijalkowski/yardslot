@@ -11,7 +11,9 @@ test('gość: wybór godziny → 5 kroków → potwierdzenie z kodem QR', async 
   // Pierwszy dzień z wolnymi terminami jest wybrany automatycznie – lista godzin obok kalendarza.
   const slots = page.getByRole('button', { name: /Rezerwuj start o/ });
   await expect(slots.first()).toBeVisible();
-  await slots.nth(4 + deviceIndex(testInfo) * 3).click();
+  // Różne godziny dla urządzeń, powtórzeń i ponownych prób – testy nie konkurują o ten sam termin.
+  const offset = deviceIndex(testInfo) * 3 + (testInfo.repeatEachIndex + testInfo.retry) * 13;
+  await slots.nth(4 + (offset % 50)).click();
 
   // Krok 1: termin przeniesiony z kalendarza (zaznaczona godzina).
   await expect(page.getByRole('heading', { name: /Termin/ })).toBeVisible();
@@ -45,6 +47,15 @@ test('gość: wybór godziny → 5 kroków → potwierdzenie z kodem QR', async 
   await expect(page.getByRole('heading', { name: /Podsumowanie/ })).toBeVisible();
   await expect(page.getByText('WX1234E')).toBeVisible();
   await page.getByRole('button', { name: 'Wyślij zgłoszenie' }).click();
+
+  // Gdy termin zajęto w międzyczasie (409): komunikat z propozycjami – wybór i ponowne wysłanie.
+  const confirmation = page.getByRole('heading', { level: 1, name: 'Zgłoszenie przyjęte' });
+  const conflict = page.getByText('Wybierz jeden z najbliższych wolnych terminów:');
+  await expect(confirmation.or(conflict)).toBeVisible();
+  if (await conflict.isVisible()) {
+    await page.getByRole('alert').getByRole('button').first().click();
+    await page.getByRole('button', { name: 'Wyślij zgłoszenie' }).click();
+  }
 
   // Potwierdzenie: numer awizacji, status, QR i kod wjazdu.
   await expect(page.getByRole('heading', { level: 1, name: 'Zgłoszenie przyjęte' })).toBeVisible();

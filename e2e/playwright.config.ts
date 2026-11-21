@@ -1,5 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
-import { E2E_ENV, E2E_WEB_PORT } from './e2e-env.js';
+import { E2E_API_ENV, E2E_ENV, E2E_WEB_PORT } from './e2e-env.js';
 
 const isCI = !!process.env['CI'];
 const baseURL = `http://localhost:${E2E_WEB_PORT}`;
@@ -39,7 +39,7 @@ export default defineConfig({
     {
       command: 'pnpm --filter @yardslot/api start',
       url: `http://localhost:${E2E_ENV.API_PORT}/api/health`,
-      env: { ...process.env, ...E2E_ENV },
+      env: { ...process.env, ...E2E_API_ENV },
       reuseExistingServer: false,
       timeout: 60_000,
       stdout: 'ignore',
