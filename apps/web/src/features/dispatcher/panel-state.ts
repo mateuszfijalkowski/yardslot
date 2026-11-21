@@ -1,3 +1,4 @@
+import type { AppointmentResponse } from '@yardslot/shared';
 import type { AppointmentStatus, UserRole } from '@yardslot/shared';
 import { useCallback } from 'react';
 import { useSearchParams } from 'react-router';
@@ -47,4 +48,9 @@ export function availableActions(status: AppointmentStatus, role: UserRole): Dra
     if (can(GATE)) actions.push('check-out');
   }
   return actions;
+}
+
+/** Czy można usunąć auto: potwierdzona lub na placu i więcej niż jedno auto (backlog B1). */
+export function canRemoveVehicle(a: Pick<AppointmentResponse, 'status' | 'vehicleCount'>) {
+  return (a.status === 'CONFIRMED' || a.status === 'CHECKED_IN') && a.vehicleCount > 1;
 }

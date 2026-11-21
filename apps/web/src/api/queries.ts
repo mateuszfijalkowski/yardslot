@@ -627,3 +627,20 @@ export function useAuditActions() {
     staleTime: 60_000,
   });
 }
+
+/** Laweta nie zabrała auta (backlog B1) – usunięcie z awizacji. */
+export function useRemoveVehicle() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: { vin?: string; reason: string } }) =>
+      api(`/appointments/${id}/remove-vehicle`, {
+        method: 'POST',
+        body,
+        schema: appointmentResponseSchema,
+      }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: keys.appointments });
+      await qc.invalidateQueries({ queryKey: ['public'] });
+    },
+  });
+}

@@ -22,7 +22,8 @@ import { pl } from '../../i18n/pl';
 import { formatDateTime, formatRange } from '../../lib/time';
 import styles from './AppointmentDrawer.module.scss';
 import { EditAppointmentModal } from './EditAppointmentModal';
-import { availableActions, type DrawerAction } from './panel-state';
+import { availableActions, canRemoveVehicle, type DrawerAction } from './panel-state';
+import { RemoveVehicleModal } from './RemoveVehicleModal';
 
 const a = pl.appointment;
 
@@ -78,6 +79,7 @@ function DrawerContent({ appointment }: { appointment: AppointmentResponse }) {
   const action = useAppointmentAction();
   const [reasonFor, setReasonFor] = useState<'reject' | 'cancel' | null>(null);
   const [editing, setEditing] = useState(false);
+  const [removing, setRemoving] = useState(false);
   const actions = user ? availableActions(appointment.status, user.role) : [];
 
   const run = (kind: StatusAction, reason?: string) => {
@@ -186,6 +188,11 @@ function DrawerContent({ appointment }: { appointment: AppointmentResponse }) {
               </Button>
             );
           })}
+          {canRemoveVehicle(appointment) && (
+            <Button iconStart="car" onClick={() => setRemoving(true)}>
+              {pl.removeVehicle.action}
+            </Button>
+          )}
         </div>
       )}
 
@@ -213,6 +220,11 @@ function DrawerContent({ appointment }: { appointment: AppointmentResponse }) {
         error={action.isError ? action.error : null}
         onClose={() => setReasonFor(null)}
         onConfirm={(reason) => reasonFor && run(reasonFor, reason)}
+      />
+      <RemoveVehicleModal
+        appointment={appointment}
+        open={removing}
+        onClose={() => setRemoving(false)}
       />
       {editing && (
         <EditAppointmentModal

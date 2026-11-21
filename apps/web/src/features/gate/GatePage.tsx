@@ -20,6 +20,8 @@ import { useNow } from '../../hooks/useNow';
 import { pl } from '../../i18n/pl';
 import { formatDateLong, formatTime, todayLocal } from '../../lib/time';
 import styles from './GatePage.module.scss';
+import { canRemoveVehicle } from '../dispatcher/panel-state';
+import { RemoveVehicleModal } from '../dispatcher/RemoveVehicleModal';
 import { CHECK_IN_CODE, QrScanner } from './QrScanner';
 
 const t = pl.gate;
@@ -45,6 +47,7 @@ export function GatePage() {
   const [codeError, setCodeError] = useState<string | null>(null);
   const [scanning, setScanning] = useState(false);
   const [noShow, setNoShow] = useState<AppointmentResponse | null>(null);
+  const [removing, setRemoving] = useState<AppointmentResponse | null>(null);
 
   const list = useAppointmentList({
     from: today,
@@ -250,6 +253,11 @@ export function GatePage() {
                       {t.checkOut}
                     </Button>
                   )}
+                  {a.status === 'CHECKED_IN' && canRemoveVehicle(a) && (
+                    <Button size="lg" iconStart="car" onClick={() => setRemoving(a)}>
+                      {pl.removeVehicle.action}
+                    </Button>
+                  )}
                   {late && (
                     <Button size="lg" iconStart="clockX" onClick={() => setNoShow(a)}>
                       {t.noShow}
@@ -262,6 +270,9 @@ export function GatePage() {
         </ul>
       )}
 
+      {removing && (
+        <RemoveVehicleModal appointment={removing} open onClose={() => setRemoving(null)} />
+      )}
       <QrScanner open={scanning} onClose={() => setScanning(false)} onDetected={onDetected} />
       <Modal
         open={noShow !== null}

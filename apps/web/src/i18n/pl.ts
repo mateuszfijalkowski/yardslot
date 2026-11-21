@@ -643,7 +643,23 @@ export const pl = {
     CHECKED_IN: 'Wjazd',
     CHECKED_OUT: 'Wyjazd',
     MARKED_NO_SHOW: 'Nie przyjechał',
+    VEHICLE_REMOVED: 'Usunięto auto (nie zabrano)',
   } satisfies Record<AppointmentAction, string>,
+  /** Laweta nie zabrała jednego auta (backlog B1). */
+  removeVehicle: {
+    action: 'Nie zabrano auta',
+    title: 'Auto nie zostało zabrane',
+    hint: (n: number) =>
+      `Awizacja ma teraz ${n} ${plural(n, ['auto', 'auta', 'aut'])}. Po zapisie liczba aut zmniejszy się o jedno, a w historii zostanie wpis z powodem.`,
+    vin: 'VIN auta',
+    pickVin: 'Wybierz VIN',
+    noVin: 'Auto bez podanego VIN-u',
+    vinRequired: 'Wskaż VIN auta, którego nie zabrano.',
+    reason: 'Powód',
+    reasonRequired: 'Podaj powód.',
+    submit: 'Usuń auto z awizacji',
+    done: 'Usunięto auto z awizacji',
+  },
   actorType: {
     GUEST: 'Gość (formularz)',
     USER: 'Użytkownik',
