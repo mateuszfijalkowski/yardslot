@@ -1,6 +1,6 @@
 # Architektura YardSlot
 
-> Dokument rośnie z projektem. Stan: E0B (szkielet). ERD i sekwencja rezerwacji z blokadą – E1.
+> Dokument rośnie z projektem. Stan: E1 (model danych, rezerwacja z blokadą, uwierzytelnianie).
 
 ## 1. Kontekst systemu (C4 – poziom 1)
 
@@ -97,9 +97,161 @@ Każde przejście zapisywane jako `AppointmentEvent` (kto, kiedy, z jakiego stat
 Statusy zajmujące pojemność placu: `PENDING_VERIFICATION`, `CONFIRMED`, `CHECKED_IN`
 (`ACTIVE_APPOINTMENT_STATUSES` w `packages/shared`).
 
-## 5. Do uzupełnienia
+## 5. Model danych (ERD)
 
-- [ ] ERD (E1, po `schema.prisma`)
-- [ ] Sekwencja rezerwacji z `pg_advisory_xact_lock` (E1)
-- [ ] Przepływ uwierzytelniania (access + refresh w ciasteczkach, rotacja) (E1)
+Źródło prawdy: `apps/api/prisma/schema.prisma`. Pola skrócone do najważniejszych; wszystkie
+identyfikatory to UUIDv7, momenty w czasie to `timestamptz` (UTC).
+
+```mermaid
+erDiagram
+  User ||--o{ Session : "sesje (rodziny refresh tokenów)"
+  CarrierCompany ||--o{ User : "konta CARRIER"
+  CarrierCompany ||--o{ CarrierDriver : kierowcy
+  CarrierCompany ||--o{ CarrierTruck : lawety
+  CarrierCompany ||--o{ Appointment : "awizacje przewoźnika"
+  Yard ||--|{ OperatingHours : "7 dni tygodnia"
+  Yard ||--o{ Closure : blokady
+  Yard ||--o{ Appointment : awizacje
+  Appointment ||--o{ AppointmentEvent : historia
+  Appointment ||--o{ AppointmentNote : "notatki personelu"
+  User ||--o{ AppointmentNote : autor
+  User ||--o{ AppointmentEvent : "aktor (opcjonalny)"
+  User ||--o{ AuditLog : "aktor (opcjonalny)"
+
+  User {
+    uuid id PK
+    string email UK
+    string passwordHash "argon2id"
+    enum role "CARRIER|GATE|DISPATCHER|ADMIN"
+    int failedLoginCount
+    timestamptz lockedUntil
+  }
+  Session {
+    uuid id PK
+    string refreshTokenHash "SHA-256"
+    string previousTokenHash "okno wyścigu kart"
+    timestamptz expiresAt
+    timestamptz revokedAt
+  }
+  CarrierCompany {
+    uuid id PK
+    string nip UK
+    enum status "ACTIVE|SUSPENDED"
+    date contractValidUntil
+    date ocpValidUntil
+  }
+  Yard {
+    uuid id PK
+    string timezone "IANA"
+    int maxConcurrentTrucks "null = bez limitu"
+    int baseHandlingMinutes
+    int minutesPerVehicle "null = stały czas"
+    int slotGranularityMinutes
+    int bookingHorizonDays
+    int minLeadTimeHours
+  }
+  OperatingHours {
+    int weekday "1-7, UK z yardId"
+    int opensAtMinute
+    int closesAtMinute
+  }
+  Closure {
+    timestamptz startsAt
+    timestamptz endsAt
+    string reason
+  }
+  Appointment {
+    uuid id PK
+    string referenceNumber UK "YS-RRRR-NNNNNN"
+    enum type "DELIVERY|PICKUP"
+    enum status
+    timestamptz startAt
+    timestamptz endAt
+    int vehicleCount
+    string_array vins
+    string checkInCode UK "do QR"
+    string manageTokenHash UK
+  }
+  AppointmentEvent {
+    enum action
+    enum fromStatus
+    enum toStatus
+    string reason
+    json metadata
+  }
+  AuditLog {
+    string action
+    string entityType
+    string entityId
+    json metadata "bez danych osobowych"
+  }
+```
+
+Indeksy awizacji: `(yardId, startAt)`, `(status)`, `(carrierCompanyId, startAt)`.
+Ograniczenia CHECK (migracja `init`): poprawność reguł placu, okien godzin, zakresów blokad
+i awizacji, a dla PICKUP liczba VIN-ów = liczba aut.
+
+## 6. Sekwencja rezerwacji z blokadą doradczą
+
+ADR 0010. Dwa równoległe żądania na ten sam dzień wykonują się kolejno na etapie
+„blokada → odczyt → zapis”. Drugie widzi zapis pierwszego.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant A as Przewoźnik A
+  participant B as Przewoźnik B
+  participant API as API (AppointmentsService)
+  participant DB as PostgreSQL
+
+  par równolegle
+    A->>API: POST /public/appointments (10:00)
+    B->>API: POST /public/appointments (10:00)
+  end
+  API->>DB: BEGIN (A)
+  API->>DB: pg_advisory_xact_lock(hash("plac:2026-12-02")) (A)
+  API->>DB: BEGIN (B)
+  API->>DB: pg_advisory_xact_lock(...) (B) – czeka
+  API->>DB: SELECT aktywne awizacje + blokady dnia (A)
+  Note over API: silnik: szczyt < limit → OK
+  API->>DB: INSERT licznik + awizacja + zdarzenie (A)
+  API->>DB: COMMIT (A) – blokada zwolniona
+  API-->>A: 201 Created
+  API->>DB: SELECT aktywne awizacje (B) – widzi zapis A
+  Note over API: silnik: szczyt = limit → CAPACITY
+  API->>DB: ROLLBACK (B)
+  API-->>B: 409 SLOT_UNAVAILABLE + propozycje
+```
+
+## 7. Uwierzytelnianie: logowanie, odświeżenie, wykrycie ponownego użycia
+
+ADR 0009.
+
+```mermaid
+sequenceDiagram
+  autonumber
+  participant P as Przeglądarka
+  participant API as API
+  participant DB as PostgreSQL
+
+  P->>API: POST /auth/login {email, hasło}
+  API->>DB: user + argon2id verify (blokada po 5 próbach)
+  API->>DB: INSERT Session(refreshTokenHash = SHA-256(sekret))
+  API-->>P: Set-Cookie ys_at (JWT 15 min), ys_rt (sessionId.sekret), ys_csrf
+  P->>API: PATCH /appointments/:id + X-CSRF-Token
+  API->>DB: weryfikacja JWT + sesja aktywna? (guard)
+  API-->>P: 200
+  Note over P: po 15 min: 401 SESSION_EXPIRED
+  P->>API: POST /auth/refresh (ys_rt) + X-CSRF-Token
+  API->>DB: UPDATE Session SET hash = nowy WHERE hash = stary
+  API-->>P: nowe ys_at, ys_rt
+  Note over P,API: atakujący użyje skradzionego starego ys_rt
+  P->>API: POST /auth/refresh (stary sekret, > 15 s po rotacji)
+  API->>DB: UPDATE Session SET revokedAt (REFRESH_TOKEN_REUSE) + AuditLog
+  API-->>P: 401 REFRESH_TOKEN_REUSED – obie strony muszą zalogować się ponownie
+```
+
+## 8. Do uzupełnienia
+
 - [ ] Przepływ przypomnień (opóźniony job + sweeper) (E4)
+- [ ] Rozsyłanie zdarzeń SSE przez Redis pub/sub (E4)
