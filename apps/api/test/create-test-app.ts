@@ -4,6 +4,9 @@ import { Test } from '@nestjs/testing';
 import { AppModule } from '../src/app.module.js';
 import { configureApp } from '../src/app.setup.js';
 import { ClockService } from '../src/common/clock/clock.js';
+import { MailQueue } from '../src/modules/notifications/mail/mail-queue.js';
+import { MailTransport } from '../src/modules/notifications/mail/mail-transport.js';
+import { InMemoryMailQueue, RecordingMailTransport } from './fakes.js';
 
 /** Zegar testowy: domyślnie czas rzeczywisty, `set()` zamraża „teraz” (np. dla wjazdu i no-show). */
 export class TestClock extends ClockService {
@@ -20,6 +23,9 @@ export class TestClock extends ClockService {
 
 interface TestAppOptions extends ModuleMetadata {
   clock?: TestClock;
+  /** Domyślnie nowa kolejka w pamięci – podaj własną, żeby sprawdzać zlecone maile. */
+  mailQueue?: InMemoryMailQueue;
+  mailTransport?: RecordingMailTransport;
 }
 
 /** Buduje aplikację z tą samą konfiguracją co `main.ts` (prefiks, wersjonowanie, CORS, helmet…). */
@@ -30,6 +36,12 @@ export async function createTestApp(options: TestAppOptions = {}): Promise<NestE
     providers: options.providers ?? [],
   });
   if (options.clock) builder = builder.overrideProvider(ClockService).useValue(options.clock);
+  // Bez Redisa i SMTP: kolejka w pamięci, transport nagrywający.
+  builder = builder
+    .overrideProvider(MailQueue)
+    .useValue(options.mailQueue ?? new InMemoryMailQueue())
+    .overrideProvider(MailTransport)
+    .useValue(options.mailTransport ?? new RecordingMailTransport());
   const moduleRef = await builder.compile();
 
   const app = moduleRef.createNestApplication<NestExpressApplication>();

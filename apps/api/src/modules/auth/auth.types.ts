@@ -8,6 +8,8 @@ export interface AuthUser {
   lastName: string;
   role: UserRole;
   carrierCompanyId: string | null;
+  /** Hasło nadane przez admina – do zmiany dostęp tylko do tras z `@AllowPendingPasswordChange()`. */
+  mustChangePassword: boolean;
   sessionId: string;
 }
 

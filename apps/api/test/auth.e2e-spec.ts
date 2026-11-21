@@ -40,6 +40,7 @@ describe('Uwierzytelnianie (e2e)', () => {
         lastName: 'DISPATCHER',
         role: 'DISPATCHER',
         carrierCompanyId: null,
+        mustChangePassword: false,
       });
       expect(JSON.stringify(res.body)).not.toContain('argon2');
 

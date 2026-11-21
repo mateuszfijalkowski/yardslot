@@ -22,6 +22,13 @@ export const Roles = (...roles: UserRole[]) => SetMetadata(ROLES_KEY, roles);
  */
 export const SkipCsrf = () => SetMetadata(SKIP_CSRF_KEY, true);
 
+export const ALLOW_PENDING_PASSWORD_KEY = 'auth:allowPendingPassword';
+/**
+ * Trasa dostępna także przed wymuszoną zmianą hasła (konto z hasłem tymczasowym od admina):
+ * `/auth/me`, zmiana hasła, wylogowanie. Pozostałe trasy zwracają 403 PASSWORD_CHANGE_REQUIRED.
+ */
+export const AllowPendingPasswordChange = () => SetMetadata(ALLOW_PENDING_PASSWORD_KEY, true);
+
 /** Zalogowany użytkownik (tylko na trasach chronionych). */
 export const CurrentUser = createParamDecorator((_data: unknown, ctx: ExecutionContext) => {
   const user = ctx.switchToHttp().getRequest<Request>().user;

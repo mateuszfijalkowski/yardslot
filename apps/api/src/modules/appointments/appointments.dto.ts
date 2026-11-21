@@ -9,6 +9,8 @@ import {
   createAppointmentResponseSchema,
   createGuestAppointmentRequestSchema,
   createNoteRequestSchema,
+  guestUpdateAppointmentRequestSchema,
+  manageAppointmentResponseSchema,
   optionalReasonRequestSchema,
   reasonRequestSchema,
   updateAppointmentRequestSchema,
@@ -49,4 +51,12 @@ export class GateCheckInRequestDto extends createZodDto(
 export class AppointmentCalendarQueryDto extends createZodDto(appointmentCalendarQuerySchema) {}
 export class AppointmentCalendarResponseDto extends createZodDto(
   appointmentCalendarResponseSchema,
+) {}
+
+export class GuestUpdateAppointmentRequestDto extends createZodDto(
+  guestUpdateAppointmentRequestSchema,
+) {}
+export class ManageAppointmentResponseDto extends createZodDto(manageAppointmentResponseSchema) {}
+export class ManageTokenParamDto extends createZodDto(
+  z.object({ token: z.string().min(1).max(100) }),
 ) {}

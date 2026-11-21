@@ -59,7 +59,10 @@ export class PublicAppointmentsController {
         'Nie udało się przyjąć zgłoszenia.',
       );
     }
-    const { appointment, manageToken } = await this.appointments.createGuest(dto, meta);
+    const { appointment, manageToken, manageTokenExpiresAt } = await this.appointments.createGuest(
+      dto,
+      meta,
+    );
     return {
       id: appointment.id,
       referenceNumber: appointment.referenceNumber,
@@ -70,7 +73,7 @@ export class PublicAppointmentsController {
       vehicleCount: appointment.vehicleCount,
       checkInCode: appointment.checkInCode,
       manageToken,
-      manageTokenExpiresAt: appointment.manageTokenExpiresAt!.toISOString(),
+      manageTokenExpiresAt: manageTokenExpiresAt.toISOString(),
     };
   }
 }

@@ -97,9 +97,9 @@ describe('Awizacje (e2e)', () => {
 
       const saved = await prisma.appointment.findUniqueOrThrow({
         where: { id: res.body.id },
-        include: { events: true },
+        include: { events: true, manageTokens: true },
       });
-      expect(saved.manageTokenHash).toBe(sha256(res.body.manageToken));
+      expect(saved.manageTokens.map((t) => t.tokenHash)).toEqual([sha256(res.body.manageToken)]);
       expect(JSON.stringify(saved)).not.toContain(res.body.manageToken);
       expect(saved.vins).toEqual([VIN_A, VIN_B]);
       expect(saved.truckPlate).toBe('WX1234A');

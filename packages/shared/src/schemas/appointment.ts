@@ -200,6 +200,63 @@ export const updateAppointmentRequestSchema = z
   });
 export type UpdateAppointmentRequest = z.infer<typeof updateAppointmentRequestSchema>;
 
+/**
+ * `PATCH /public/appointments/manage/:token` (gość przez link z maila): uzupełnienie VIN-ów i danych
+ * kierowcy (do przyjazdu) oraz przełożenie (do `cancellationCutoffHours` przed startem).
+ * Przełożenie potwierdzonej awizacji wraca do weryfikacji dyspozytora.
+ */
+export const guestUpdateAppointmentRequestSchema = z
+  .object({
+    startAt: isoDateTimeSchema.optional(),
+    vehicleCount: vehicleCountSchema.optional(),
+    vins: vinListSchema.optional(),
+    truckPlate: plateSchema.optional(),
+    trailerPlate: plateSchema.nullable().optional(),
+    driverName: requiredText(100, 'Imię i nazwisko kierowcy').nullable().optional(),
+    driverPhone: phoneSchema.nullable().optional(),
+  })
+  .refine((v) => Object.values(v).some((value) => value !== undefined), {
+    message: 'Brak zmian do zapisania.',
+  });
+export type GuestUpdateAppointmentRequest = z.infer<typeof guestUpdateAppointmentRequestSchema>;
+
+/** Widok awizacji przez link zarządzania – tylko dane tej awizacji, z uprawnieniami gościa. */
+export const manageAppointmentResponseSchema = z.object({
+  referenceNumber: z.string(),
+  status: appointmentStatusSchema,
+  type: appointmentTypeSchema,
+  startAt: z.iso.datetime(),
+  endAt: z.iso.datetime(),
+  vehicleCount: z.number().int(),
+  documentNumber: z.string(),
+  vins: z.array(z.string()),
+  truckPlate: z.string(),
+  trailerPlate: z.string().nullable(),
+  driverName: z.string().nullable(),
+  driverPhone: z.string().nullable(),
+  contactName: z.string(),
+  companyName: z.string().nullable(),
+  carrierNote: z.string().nullable(),
+  /** Kod wjazdu (QR) – tylko dla awizacji potwierdzonej. */
+  checkInCode: z.string().nullable(),
+  yard: z.object({
+    id: uuidSchema,
+    name: z.string(),
+    address: z.string(),
+    timezone: z.string(),
+    maxVehiclesPerAppointment: z.number().int(),
+  }),
+  permissions: z.object({
+    /** VIN-y, kierowca, rejestracje – do przyjazdu. */
+    canEditDetails: z.boolean(),
+    canReschedule: z.boolean(),
+    canCancel: z.boolean(),
+  }),
+  /** Do kiedy można przełożyć lub anulować awizację samodzielnie. */
+  changeCutoffAt: z.iso.datetime(),
+});
+export type ManageAppointmentResponse = z.infer<typeof manageAppointmentResponseSchema>;
+
 /** Odrzucenie / anulowanie przez personel – powód obowiązkowy. */
 export const reasonRequestSchema = z.object({ reason: requiredText(500, 'Powód') });
 export type ReasonRequest = z.infer<typeof reasonRequestSchema>;

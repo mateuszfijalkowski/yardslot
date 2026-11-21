@@ -6,7 +6,12 @@ import { AppException, ErrorCode, forbidden } from '../../common/http/app-except
 import { safeEqual } from '../../common/security/tokens.js';
 import { AuthService } from './auth.service.js';
 import { ACCESS_COOKIE, CSRF_HEADER, REFRESH_COOKIE } from './cookies.js';
-import { IS_PUBLIC_KEY, ROLES_KEY, SKIP_CSRF_KEY } from './decorators.js';
+import {
+  ALLOW_PENDING_PASSWORD_KEY,
+  IS_PUBLIC_KEY,
+  ROLES_KEY,
+  SKIP_CSRF_KEY,
+} from './decorators.js';
 
 function isPublic(reflector: Reflector, ctx: ExecutionContext): boolean {
   return (
@@ -54,13 +59,30 @@ export class JwtAuthGuard implements CanActivate {
   }
 }
 
-/** RBAC: `@Roles(...)` na kontrolerze lub metodzie. ADMIN przechodzi każdą kontrolę ról. */
+/**
+ * RBAC: `@Roles(...)` na kontrolerze lub metodzie. ADMIN przechodzi każdą kontrolę ról.
+ * Konto z hasłem tymczasowym (od admina) ma dostęp tylko do tras z `@AllowPendingPasswordChange()`.
+ */
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(ctx: ExecutionContext): boolean {
     if (isPublic(this.reflector, ctx)) return true;
+    const pendingUser = ctx.switchToHttp().getRequest<Request>().user;
+    if (
+      pendingUser?.mustChangePassword &&
+      !this.reflector.getAllAndOverride<boolean>(ALLOW_PENDING_PASSWORD_KEY, [
+        ctx.getHandler(),
+        ctx.getClass(),
+      ])
+    ) {
+      throw new AppException(
+        HttpStatus.FORBIDDEN,
+        ErrorCode.PASSWORD_CHANGE_REQUIRED,
+        'Najpierw zmień hasło tymczasowe nadane przez administratora.',
+      );
+    }
     const roles = this.reflector.getAllAndOverride<UserRole[] | undefined>(ROLES_KEY, [
       ctx.getHandler(),
       ctx.getClass(),

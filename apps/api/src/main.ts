@@ -9,6 +9,8 @@ import type { Env } from './config/env.js';
 
 async function bootstrap() {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
+  // Łagodne zamknięcie (SIGTERM w Dockerze): workery kolejek kończą bieżące zadania.
+  app.enableShutdownHooks();
   configureApp(app);
   setupSwagger(app);
 

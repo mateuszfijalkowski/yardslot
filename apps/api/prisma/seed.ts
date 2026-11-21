@@ -470,8 +470,15 @@ function buildAppointment(
       completedAt,
       cancelledAt,
       checkInCode: fakeCheckInCode(),
-      manageTokenHash: company ? null : sha256(generateToken()),
-      manageTokenExpiresAt: company ? null : new Date(slot.end.getTime() + 7 * DAY),
+      // Gość: link zarządzania (token losowy – w bazie tylko hash; demo nie zna jawnej wartości).
+      ...(!company && {
+        manageTokens: {
+          create: {
+            tokenHash: sha256(generateToken()),
+            expiresAt: new Date(slot.end.getTime() + 7 * DAY),
+          },
+        },
+      }),
       reminderSentAt:
         status !== 'PENDING_VERIFICATION' && slot.start.getTime() - DAY < now.getTime()
           ? new Date(slot.start.getTime() - DAY)

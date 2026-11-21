@@ -45,6 +45,8 @@ export const currentUserSchema = z.object({
   lastName: z.string(),
   role: userRoleSchema,
   carrierCompanyId: uuidSchema.nullable(),
+  /** Hasło nadane przez admina – do czasu zmiany dostępne są tylko /auth/me, zmiana hasła i wylogowanie. */
+  mustChangePassword: z.boolean(),
 });
 export type CurrentUser = z.infer<typeof currentUserSchema>;
 

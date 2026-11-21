@@ -13,7 +13,9 @@ import { CarriersModule } from './modules/carriers/carriers.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { AvailabilityModule } from './modules/availability/availability.module.js';
 import { CsrfGuard, JwtAuthGuard, RolesGuard } from './modules/auth/guards.js';
+import { DomainEventsModule } from './modules/events/domain-events.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { PrismaModule } from './modules/prisma/prisma.module.js';
 import { YardsModule } from './modules/yards/yards.module.js';
 
@@ -38,6 +40,7 @@ import { YardsModule } from './modules/yards/yards.module.js';
       }),
     }),
     ClockModule,
+    DomainEventsModule,
     PrismaModule,
     AuditModule,
     AuthModule,
@@ -46,6 +49,7 @@ import { YardsModule } from './modules/yards/yards.module.js';
     AvailabilityModule,
     AppointmentsModule,
     CarriersModule,
+    NotificationsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: AppZodValidationPipe },

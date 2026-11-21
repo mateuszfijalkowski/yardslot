@@ -16,6 +16,8 @@ allowBuilds:
   # esbuild (przez tsx): binarka przychodzi jako opcjonalna zależność @esbuild/<platforma>,
   # postinstall tylko ją weryfikuje – zbędny.
   esbuild: false
+  # msgpackr (przez BullMQ): opcjonalny natywny dodatek przyspieszający; bez niego działa czysty JS.
+  msgpackr-extract: false
 
 # nestjs-zod 5.6.0 deklaruje peer @nestjs/* ^11, a projekt używa NestJS 12.
 # Zgodność zweryfikowana testami (apps/api/test/nestjs-zod-compat.e2e-spec.ts) – patrz ADR 0006.

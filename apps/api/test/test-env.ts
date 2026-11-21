@@ -16,6 +16,8 @@ export const testEnv: Record<string, string> = {
   SMTP_HOST: 'localhost',
   SMTP_PORT: '1025',
   MAIL_FROM: 'YardSlot <no-reply@yardslot.test>',
+  // Workery kolejek wyłączone – testy podmieniają kolejkę maili na pamięciową (create-test-app).
+  QUEUE_WORKERS_ENABLED: 'false',
   // Wartość wyłącznie testowa.
   JWT_ACCESS_SECRET: 'test-only-secret-not-for-production-0123456789',
   AUTH_MAX_FAILED_LOGINS: '5',

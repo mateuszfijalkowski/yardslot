@@ -27,6 +27,20 @@ export const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   MAIL_FROM: z.string().min(3),
+  /**
+   * Adres front-endu w linkach z maili (link zarządzania, panel). Puste = WEB_ORIGIN.
+   * Inny niż WEB_ORIGIN np. gdy front stoi za domeną publiczną, a CORS dotyczy adresu wewnętrznego.
+   */
+  PUBLIC_WEB_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),
+
+  // --- Kolejki (BullMQ na Redis, ADR 0012) ---
+  /**
+   * Czy ten proces uruchamia workery kolejek (wysyłka maili, przypomnienia, zadania cykliczne).
+   * Domyślnie tak; przy skalowaniu można mieć instancje API bez workerów i osobne z workerami.
+   */
+  QUEUE_WORKERS_ENABLED: booleanFromString.default(true),
+  /** Ile maili wysyłać równolegle w jednym procesie. */
+  MAIL_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
 
   // --- Uwierzytelnianie (ADR 0009) ---
   /** Sekret HMAC do podpisu access tokenów (JWT HS256) i tokenów CSRF. Min. 32 znaki. */

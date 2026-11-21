@@ -24,7 +24,13 @@ import {
 import { type AuthResult, AuthService } from './auth.service.js';
 import type { AuthUser, RequestMeta } from './auth.types.js';
 import { clearAuthCookies, REFRESH_COOKIE, setAuthCookies } from './cookies.js';
-import { CurrentUser, Public, ReqMeta, SkipCsrf } from './decorators.js';
+import {
+  AllowPendingPasswordChange,
+  CurrentUser,
+  Public,
+  ReqMeta,
+  SkipCsrf,
+} from './decorators.js';
 
 @ApiTags('auth')
 @Controller('auth')
@@ -121,6 +127,7 @@ export class AuthController {
   }
 
   @Get('me')
+  @AllowPendingPasswordChange()
   @ApiCookieAuth()
   @ApiOperation({ summary: 'Zalogowany użytkownik' })
   @ZodResponse({ type: CurrentUserDto, status: 200, description: 'Dane zalogowanego użytkownika' })
@@ -131,6 +138,7 @@ export class AuthController {
   }
 
   @Post('change-password')
+  @AllowPendingPasswordChange()
   @HttpCode(HttpStatus.NO_CONTENT)
   @ApiCookieAuth()
   @ApiSecurity('csrf')

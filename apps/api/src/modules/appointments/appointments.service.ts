@@ -7,6 +7,7 @@ import {
   AppointmentType,
   type CreateGuestAppointment,
   type CreateNoteRequest,
+  type GuestUpdateAppointmentRequest,
   normalizeVin,
   type SlotConflictDetails,
   SlotUnavailableReason,
@@ -14,32 +15,31 @@ import {
 } from '@yardslot/shared';
 import { ClockService } from '../../common/clock/clock.js';
 import { AppException, ErrorCode, notFound } from '../../common/http/app-exception.js';
-import {
-  formatReferenceNumber,
-  generateCheckInCode,
-  generateToken,
-  sha256,
-} from '../../common/security/tokens.js';
+import { formatReferenceNumber, generateCheckInCode } from '../../common/security/tokens.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser, RequestMeta } from '../auth/auth.types.js';
 import { AvailabilityService } from '../availability/availability.service.js';
 import { localDateOf, localDayBounds } from '../availability/domain/local-time.js';
+import {
+  type AppointmentChange,
+  type AppointmentChangedEvent,
+  type ChangeActor,
+  DomainEvents,
+} from '../events/domain-events.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { YardWithHours } from '../yards/yard.mapper.js';
 import { YardsService } from '../yards/yards.service.js';
 import { COMPANY_SELECT, PERSON_SELECT } from './appointment.mapper.js';
 import { BOOKING_TX_OPTIONS, lockYardDays, nextReferenceSequence } from './booking-lock.js';
 import {
+  type ActorKind,
   EDITABLE_STATUSES,
   planTransition,
   type Transition,
   type TransitionError,
 } from './domain/state-machine.js';
-
-const DAY = 86_400_000;
-/** Link zarządzania dla gościa ważny do 7 dni po zakończeniu awizacji. */
-const MANAGE_TOKEN_VALID_AFTER_END_MS = 7 * DAY;
+import { ManageTokensService } from './manage-tokens.service.js';
 
 const TRANSITION_ERRORS: Record<TransitionError, { status: HttpStatus; message: string }> = {
   INVALID_STATUS: {
@@ -70,9 +70,39 @@ const TRANSITION_AUDIT: Record<Transition, string> = {
   MARK_NO_SHOW: 'appointment.no_show',
 };
 
+const TRANSITION_CHANGE: Record<Transition, AppointmentChange> = {
+  APPROVE: 'approved',
+  REJECT: 'rejected',
+  CANCEL: 'cancelled',
+  CHECK_IN: 'checked_in',
+  CHECK_OUT: 'checked_out',
+  MARK_NO_SHOW: 'no_show',
+};
+
+/** Kto wykonuje przejście: personel / przewoźnik (konto), gość (link), system (cron). */
+export interface TransitionActor {
+  kind: ActorKind;
+  userId: string | null;
+  ip: string | null;
+}
+
+export const staffActor = (user: AuthUser, meta: RequestMeta): TransitionActor => ({
+  kind: user.role === 'CARRIER' ? 'CARRIER' : 'STAFF',
+  userId: user.id,
+  ip: meta.ip,
+});
+
+const EVENT_ACTOR_TYPE: Record<ActorKind, 'USER' | 'GUEST' | 'SYSTEM'> = {
+  STAFF: 'USER',
+  CARRIER: 'USER',
+  GUEST: 'GUEST',
+  SYSTEM: 'SYSTEM',
+};
+
 /**
  * Awizacje: rezerwacja (transakcja + blokada doradcza dnia), edycja i przekładanie personelu,
- * przejścia maszyny stanów, notatki i historia.
+ * przejścia maszyny stanów, notatki i historia. Po zatwierdzeniu zmiany ogłasza zdarzenie
+ * domenowe (powiadomienia, przypomnienia, odświeżanie na żywo).
  */
 @Injectable()
 export class AppointmentsService {
@@ -82,7 +112,28 @@ export class AppointmentsService {
     private readonly availability: AvailabilityService,
     private readonly audit: AuditService,
     private readonly clock: ClockService,
+    private readonly manageTokens: ManageTokensService,
+    private readonly events: DomainEvents,
   ) {}
+
+  /** Zdarzenie po commicie – odbiorcy (maile, SSE) działają poza transakcją i żądaniem. */
+  private publish(
+    change: AppointmentChange,
+    appointment: { id: string; yardId: string; status: AppointmentStatus },
+    actor: ChangeActor,
+    affected: { dates: string[] },
+    extra: Pick<AppointmentChangedEvent, 'reason' | 'previousStartAt'> = {},
+  ): void {
+    this.events.publish({
+      change,
+      appointmentId: appointment.id,
+      yardId: appointment.yardId,
+      status: appointment.status,
+      actor,
+      affectedDates: [...new Set(affected.dates)],
+      ...extra,
+    });
+  }
 
   // ───────────────────────────── Rezerwacja gościa ─────────────────────────────
 
@@ -90,9 +141,8 @@ export class AppointmentsService {
     const yard = await this.yards.resolvePublic(dto.yardId);
     this.assertVehicleLimit(yard, dto.vehicleCount);
     const start = new Date(dto.startAt);
-    const manageToken = generateToken();
 
-    const appointment = await this.prisma.$transaction(async (tx) => {
+    const { appointment, manageToken } = await this.prisma.$transaction(async (tx) => {
       // 1) blokada dnia → 2) sprawdzenie dostępności → 3) zapis. Wszystko w jednej transakcji.
       await lockYardDays(tx, yard.id, [localDateOf(start, yard.timezone)]);
       const evaluation = await this.availability.evaluate(yard, start, dto.vehicleCount, { tx });
@@ -101,7 +151,7 @@ export class AppointmentsService {
       const now = this.clock.now();
       const year = Number(localDateOf(now, yard.timezone).slice(0, 4));
       const referenceNumber = formatReferenceNumber(year, await nextReferenceSequence(tx, year));
-      return tx.appointment.create({
+      const created = await tx.appointment.create({
         data: {
           referenceNumber,
           yardId: yard.id,
@@ -121,10 +171,6 @@ export class AppointmentsService {
           companyName: dto.companyName,
           carrierNote: dto.carrierNote ?? null,
           checkInCode: await this.uniqueCheckInCode(tx),
-          manageTokenHash: sha256(manageToken),
-          manageTokenExpiresAt: new Date(
-            evaluation.end.getTime() + MANAGE_TOKEN_VALID_AFTER_END_MS,
-          ),
           events: {
             create: {
               actorType: 'GUEST',
@@ -136,9 +182,19 @@ export class AppointmentsService {
           },
         },
       });
+      // Token linku zarządzania dla strony potwierdzenia (mail dostaje własny – ADR 0012).
+      const issued = await this.manageTokens.issue(created.id, created.endAt, tx);
+      return { appointment: created, manageToken: issued };
     }, BOOKING_TX_OPTIONS);
 
-    return { appointment, manageToken };
+    this.publish('created', appointment, 'GUEST', {
+      dates: [localDateOf(appointment.startAt, yard.timezone)],
+    });
+    return {
+      appointment,
+      manageToken: manageToken.token,
+      manageTokenExpiresAt: manageToken.expiresAt,
+    };
   }
 
   private assertVehicleLimit(yard: YardWithHours, vehicleCount: number): void {
@@ -283,6 +339,20 @@ export class AppointmentsService {
   // ───────────────────────────── Edycja i przełożenie (personel) ─────────────────────────────
 
   async update(id: string, dto: UpdateAppointmentRequest, actor: AuthUser, meta: RequestMeta) {
+    return this.applyUpdate(id, dto, staffActor(actor, meta));
+  }
+
+  /**
+   * Wspólna ścieżka edycji (personel i gość). Gość: zmiany do przyjazdu, przełożenie tylko do
+   * `cancellationCutoffHours` przed startem i z regułami publicznymi (wyprzedzenie, horyzont);
+   * przełożenie potwierdzonej awizacji wraca do weryfikacji (decyzja Mateusza, E1).
+   */
+  private async applyUpdate(
+    id: string,
+    dto: UpdateAppointmentRequest | GuestUpdateAppointmentRequest,
+    actor: TransitionActor,
+  ) {
+    const isGuest = actor.kind === 'GUEST';
     const existing = await this.get(id);
     const yard = await this.yards.get(existing.yardId);
     const newStart = dto.startAt ? new Date(dto.startAt) : existing.startAt;
@@ -291,7 +361,7 @@ export class AppointmentsService {
       newStart.getTime() !== existing.startAt.getTime() || newCount !== existing.vehicleCount;
     this.assertVehicleLimit(yard, newCount);
 
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       if (timingChanged) {
         await lockYardDays(tx, yard.id, [
           localDateOf(existing.startAt, yard.timezone),
@@ -307,6 +377,14 @@ export class AppointmentsService {
           'Tej awizacji nie można już edytować (status końcowy lub laweta na placu).',
         );
       }
+      if (isGuest && timingChanged && this.clock.now() > changeCutoff(current.startAt, yard)) {
+        throw new AppException(
+          HttpStatus.CONFLICT,
+          ErrorCode.INVALID_STATUS_TRANSITION,
+          `Termin można zmienić samodzielnie najpóźniej ${yard.cancellationCutoffHours} h przed przyjazdem.`,
+          { error: 'CANCELLATION_CUTOFF_PASSED' },
+        );
+      }
       const vins = dto.vins ?? current.vins;
       assertVinRules(current.type, newCount, vins);
 
@@ -315,26 +393,33 @@ export class AppointmentsService {
         const evaluation = await this.availability.evaluate(yard, newStart, newCount, {
           tx,
           excludeAppointmentId: id,
-          staffOverride: true,
+          staffOverride: !isGuest,
         });
         if (!evaluation.ok) throw this.slotConflict(yard, evaluation);
         endAt = evaluation.end;
       }
+      const nextStatus =
+        isGuest && timingChanged && current.status === AppointmentStatus.CONFIRMED
+          ? AppointmentStatus.PENDING_VERIFICATION
+          : current.status;
 
+      const staffDto = dto as UpdateAppointmentRequest;
       const data: Prisma.AppointmentUpdateInput = {
         startAt: newStart,
         endAt,
         vehicleCount: newCount,
         vins,
-        ...(dto.documentNumber !== undefined && { documentNumber: dto.documentNumber }),
+        status: nextStatus,
+        ...(timingChanged && { icsSequence: { increment: 1 } }),
+        ...(staffDto.documentNumber !== undefined && { documentNumber: staffDto.documentNumber }),
         ...(dto.truckPlate !== undefined && { truckPlate: dto.truckPlate }),
         ...(dto.trailerPlate !== undefined && { trailerPlate: dto.trailerPlate }),
         ...(dto.driverName !== undefined && { driverName: dto.driverName }),
         ...(dto.driverPhone !== undefined && { driverPhone: dto.driverPhone }),
-        ...(dto.carrierNote !== undefined && { carrierNote: dto.carrierNote }),
+        ...(staffDto.carrierNote !== undefined && { carrierNote: staffDto.carrierNote }),
       };
       const changedFields = Object.keys(dto).filter(
-        (key) => dto[key as keyof UpdateAppointmentRequest] !== undefined,
+        (key) => dto[key as keyof typeof dto] !== undefined,
       );
       const updated = await tx.appointment.update({
         where: { id },
@@ -342,11 +427,11 @@ export class AppointmentsService {
           ...data,
           events: {
             create: {
-              actorType: 'USER',
-              actorUserId: actor.id,
+              actorType: EVENT_ACTOR_TYPE[actor.kind],
+              actorUserId: actor.userId,
               action: timingChanged ? 'RESCHEDULED' : 'UPDATED',
               fromStatus: current.status,
-              toStatus: current.status,
+              toStatus: nextStatus,
               metadata: {
                 fields: changedFields,
                 ...(timingChanged && {
@@ -362,19 +447,35 @@ export class AppointmentsService {
         },
         include: { carrierCompany: COMPANY_SELECT },
       });
+      if (timingChanged) await this.manageTokens.extendAll(id, endAt, tx);
       await this.audit.log(
         {
-          action: timingChanged ? 'appointment.rescheduled' : 'appointment.updated',
+          action: `${timingChanged ? 'appointment.rescheduled' : 'appointment.updated'}${isGuest ? '_by_guest' : ''}`,
           entityType: 'Appointment',
           entityId: id,
-          actorUserId: actor.id,
-          ip: meta.ip,
+          actorUserId: actor.userId,
+          ip: actor.ip,
           metadata: { fields: changedFields },
         },
         tx,
       );
-      return updated;
+      return { updated, previous: current };
     }, BOOKING_TX_OPTIONS);
+
+    const { updated, previous } = result;
+    this.publish(
+      timingChanged ? 'rescheduled' : 'updated',
+      updated,
+      actor.kind,
+      {
+        dates: [
+          localDateOf(previous.startAt, yard.timezone),
+          localDateOf(updated.startAt, yard.timezone),
+        ],
+      },
+      timingChanged ? { previousStartAt: previous.startAt.toISOString() } : {},
+    );
+    return updated;
   }
 
   // ───────────────────────────── Przejścia stanów ─────────────────────────────
@@ -386,13 +487,23 @@ export class AppointmentsService {
     meta: RequestMeta,
     reason?: string,
   ) {
-    return this.prisma.$transaction(async (tx) => {
+    return this.applyTransition(id, transition, staffActor(actor, meta), reason);
+  }
+
+  /** Przejście maszyny stanów w transakcji (personel, przewoźnik, gość lub system). */
+  async applyTransition(
+    id: string,
+    transition: Transition,
+    actor: TransitionActor,
+    reason?: string,
+  ) {
+    const updated = await this.prisma.$transaction(async (tx) => {
       const current = await this.get(id, tx);
       const yard = await this.yards.get(current.yardId, tx);
       const plan = planTransition(transition, {
         appointment: current,
         rules: yard,
-        actor: 'STAFF',
+        actor: actor.kind,
         reason,
         now: this.clock.now(),
       });
@@ -412,7 +523,12 @@ export class AppointmentsService {
       // Warunek na status źródłowy: dwie równoległe akcje (np. dwóch dyspozytorów) – wygrywa jedna.
       const { count } = await tx.appointment.updateMany({
         where: { id, status: plan.from },
-        data: { status: plan.to, ...plan.patch },
+        data: {
+          status: plan.to,
+          ...plan.patch,
+          // Anulowanie = nowa wersja wydarzenia w kalendarzu (.ics ze STATUS:CANCELLED).
+          ...(transition === 'CANCEL' && { icsSequence: { increment: 1 } }),
+        },
       });
       if (count === 0) {
         throw new AppException(
@@ -424,8 +540,8 @@ export class AppointmentsService {
       await tx.appointmentEvent.create({
         data: {
           appointmentId: id,
-          actorType: 'USER',
-          actorUserId: actor.id,
+          actorType: EVENT_ACTOR_TYPE[actor.kind],
+          actorUserId: actor.userId,
           action: plan.action,
           fromStatus: plan.from,
           toStatus: plan.to,
@@ -439,14 +555,23 @@ export class AppointmentsService {
           action: TRANSITION_AUDIT[transition],
           entityType: 'Appointment',
           entityId: id,
-          actorUserId: actor.id,
-          ip: meta.ip,
-          metadata: { from: plan.from, to: plan.to },
+          actorUserId: actor.userId,
+          ip: actor.ip,
+          metadata: { from: plan.from, to: plan.to, actor: actor.kind },
         },
         tx,
       );
-      return this.get(id, tx);
+      return { appointment: await this.get(id, tx), timezone: yard.timezone };
     });
+
+    this.publish(
+      TRANSITION_CHANGE[transition],
+      updated.appointment,
+      actor.kind,
+      { dates: [localDateOf(updated.appointment.startAt, updated.timezone)] },
+      { reason: reason?.trim() || null },
+    );
+    return updated.appointment;
   }
 
   /** Brama: wjazd po kodzie z QR lub wpisanym ręcznie. */
@@ -457,6 +582,30 @@ export class AppointmentsService {
     });
     if (!appointment) throw notFound('Nie znaleziono awizacji o tym kodzie.');
     return this.transition(appointment.id, 'CHECK_IN', actor, meta);
+  }
+
+  // ───────────────────────────── Link zarządzania (gość) ─────────────────────────────
+
+  /** Awizacja z placem dla tokenu z linku (404 nieznany, 410 wygasły). */
+  async getByManageToken(token: string) {
+    const id = await this.manageTokens.resolve(token);
+    return this.getWithYard(id);
+  }
+
+  async updateByGuest(token: string, dto: GuestUpdateAppointmentRequest, meta: RequestMeta) {
+    const id = await this.manageTokens.resolve(token);
+    await this.applyUpdate(id, dto, { kind: 'GUEST', userId: null, ip: meta.ip });
+    return this.getWithYard(id);
+  }
+
+  async cancelByGuest(token: string, meta: RequestMeta) {
+    const id = await this.manageTokens.resolve(token);
+    await this.applyTransition(id, 'CANCEL', { kind: 'GUEST', userId: null, ip: meta.ip });
+    return this.getWithYard(id);
+  }
+
+  private getWithYard(id: string) {
+    return this.prisma.appointment.findUniqueOrThrow({ where: { id }, include: { yard: true } });
   }
 
   // ───────────────────────────── Notatki i historia ─────────────────────────────
@@ -486,6 +635,11 @@ export class AppointmentsService {
       include: { actor: PERSON_SELECT },
     });
   }
+}
+
+/** Do kiedy przewoźnik/gość może sam przełożyć lub anulować awizację. */
+export function changeCutoff(startAt: Date, yard: { cancellationCutoffHours: number }): Date {
+  return new Date(startAt.getTime() - yard.cancellationCutoffHours * 3_600_000);
 }
 
 /** Wyszukiwarka: nr ref., kod check-in, rejestracje, VIN, nr dokumentu, firma, kontakt. */

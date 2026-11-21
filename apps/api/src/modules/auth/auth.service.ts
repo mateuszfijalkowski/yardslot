@@ -331,7 +331,11 @@ export class AuthService {
     await this.prisma.$transaction([
       this.prisma.user.update({
         where: { id: user.id },
-        data: { passwordHash: await hashPassword(dto.newPassword), passwordChangedAt: now },
+        data: {
+          passwordHash: await hashPassword(dto.newPassword),
+          passwordChangedAt: now,
+          mustChangePassword: false,
+        },
       }),
       // Pozostałe sesje (inne urządzenia) zostają unieważnione.
       this.prisma.session.updateMany({
@@ -396,5 +400,6 @@ export function toCurrentUser(user: User): CurrentUser {
     lastName: user.lastName,
     role: user.role,
     carrierCompanyId: user.carrierCompanyId,
+    mustChangePassword: user.mustChangePassword,
   };
 }
