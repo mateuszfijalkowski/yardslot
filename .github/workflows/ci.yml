@@ -102,6 +102,19 @@ jobs:
     needs: quality
     timeout-minutes: 20
 
+    # Testy E2E zakładają własną bazę `yardslot_e2e` z danymi demo (e2e/global-setup.ts).
+    services:
+      postgres:
+        image: postgres:18.7-alpine
+        env:
+          POSTGRES_USER: yardslot
+          POSTGRES_PASSWORD: yardslot_dev_only
+          POSTGRES_DB: yardslot_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U yardslot -d yardslot_test"
+          --health-interval 5s --health-timeout 3s --health-retries 20
+
     steps:
       - uses: actions/checkout@v7
 
