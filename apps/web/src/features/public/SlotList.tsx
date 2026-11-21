@@ -13,10 +13,12 @@ interface SlotListProps {
   onPick: (startAt: string) => void;
   /** Zaznaczony start (formularz rezerwacji). */
   selected?: string | null;
+  /** Tylko starty z pasma klikniętego w kalendarzu (od–do włącznie, ISO). */
+  band?: { from: string; to: string } | null;
 }
 
 /** Lista wolnych godzin startu jako przyciski – dostępna z klawiatury (alternatywa dla siatki kalendarza). */
-export function SlotList({ query, timezone, onPick, selected }: SlotListProps) {
+export function SlotList({ query, timezone, onPick, selected, band }: SlotListProps) {
   if (query.isPending) {
     return (
       <div className={styles.grid} aria-busy="true">
@@ -28,7 +30,10 @@ export function SlotList({ query, timezone, onPick, selected }: SlotListProps) {
   }
   if (query.isError) return <Alert tone="danger" title={pl.errors.loadFailed} role="alert" />;
 
-  const { slots, level } = query.data;
+  const { level } = query.data;
+  const slots = band
+    ? query.data.slots.filter((s) => s.startAt >= band.from && s.startAt <= band.to)
+    : query.data.slots;
   return (
     <div className={styles.wrap}>
       <div className={styles.summary}>

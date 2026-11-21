@@ -53,6 +53,13 @@ export interface CalendarItem {
   iconLabel?: string;
   /** Mono dla rejestracji. */
   monoTitle?: boolean;
+  /** Druga linia (np. liczba aut, firma) – pokazywana, gdy zdarzenie ma miejsce. */
+  subtitle?: string;
+  /**
+   * Wariant wyglądu: `cancelled` – przekreślenie i paski (nie tylko kolor), `past` – wyciszone,
+   * `availability` – szerokie pasmo wolnego czasu (kalendarz publiczny).
+   */
+  variant?: 'cancelled' | 'past' | 'availability';
   editable?: boolean;
 }
 
@@ -88,6 +95,8 @@ export interface YardCalendarProps {
   slotMinTime?: string;
   slotMaxTime?: string;
   timeZone?: string;
+  /** Wypełnia wysokość rodzica (widok „na jeden ekran”; siatka przewija się w środku). */
+  fillHeight?: boolean;
   /** Dzień, od którego kalendarz startuje (domyślnie dziś). */
   initialDate?: string;
   /** Nazwa dla czytników ekranu (np. „Kalendarz dostępności”). */
@@ -113,6 +122,7 @@ export function YardCalendar({
   slotMinTime = '06:00',
   slotMaxTime = '22:00',
   timeZone = 'Europe/Warsaw',
+  fillHeight = false,
   initialDate,
   label,
 }: YardCalendarProps) {
@@ -133,7 +143,7 @@ export function YardCalendar({
   };
 
   return (
-    <section className={styles.calendar} aria-label={label}>
+    <section className={cx(styles.calendar, fillHeight && styles.fill)} aria-label={label}>
       <div className={styles.toolbar}>
         <div className={styles.nav}>
           <IconButton
@@ -174,19 +184,26 @@ export function YardCalendar({
         initialView={FC_VIEW[view]}
         {...(initialDate && { initialDate })}
         headerToolbar={false}
-        height="auto"
+        height={fillHeight ? '100%' : 'auto'}
         firstDay={1}
         nowIndicator
         allDaySlot={false}
         slotMinTime={slotMinTime}
         slotMaxTime={slotMaxTime}
         slotDuration="00:30:00"
-        expandRows
+        // Wyższe rzędy: półgodzinna awizacja mieści dwie linie (rejestracja + godzina, liczba aut).
+        slotMinHeight={40}
+        // W trybie „na jeden ekran” rzędy mają stałą wysokość, a siatka przewija się w środku.
+        expandRows={!fillHeight}
+        // Zdarzenia równoległe obok siebie (nie nachodzą na siebie) – czytelniej przy kilku lawetach naraz.
+        slotEventOverlap={false}
         dayMaxEvents={3}
         // Zdarzenia zawsze jako bloki w kolorze statusu (bez kropek widoku miesiąca).
         eventDisplay="block"
         // Tylko godzina startu – więcej miejsca na rejestrację w wąskich kolumnach tygodnia.
         displayEventEnd={false}
+        eventTimeFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
+        slotHeaderFormat={{ hour: '2-digit', minute: '2-digit', hour12: false }}
         views={{
           timeGridWeek: { titleFormat: { day: 'numeric', month: 'short', year: 'numeric' } },
           timeGridDay: {
@@ -208,17 +225,38 @@ export function YardCalendar({
         }}
         eventClass={(info) => {
           const item = info.event.extendedProps['item'] as CalendarItem | undefined;
-          return cx(styles.event, item && styles[item.tone], onItemClick && styles.clickable);
+          return cx(
+            styles.event,
+            item && styles[item.tone],
+            item?.variant && styles[item.variant],
+            onItemClick && styles.clickable,
+          );
         }}
         eventContent={(info) => {
           const item = info.event.extendedProps['item'] as CalendarItem | undefined;
           return (
-            <span className={styles.eventInner}>
-              {item?.icon && <Icon name={item.icon} size={14} label={item.iconLabel} />}
-              {info.timeText && <span className={styles.eventTime}>{info.timeText}</span>}
-              <span className={cx(styles.eventTitle, item?.monoTitle && styles.mono)}>
-                {info.event.title}
+            <span
+              className={styles.eventInner}
+              // Pełny opis w dymku – przydaje się, gdy wąski blok pokazuje samą rejestrację.
+              title={[info.event.title, info.timeText, item?.subtitle, item?.iconLabel]
+                .filter(Boolean)
+                .join(' · ')}
+            >
+              <span className={styles.eventLine}>
+                {item?.icon && <Icon name={item.icon} size={16} label={item.iconLabel} />}
+                <span className={cx(styles.eventTitle, item?.monoTitle && styles.mono)}>
+                  {info.event.title}
+                </span>
               </span>
+              {(info.timeText || item?.subtitle) && (
+                <span className={styles.eventMeta}>
+                  {/* Pasmo dostępności ma zakres godzin w opisie – bez powtarzania godziny startu. */}
+                  {info.timeText && item?.variant !== 'availability' && (
+                    <span className={styles.eventTime}>{info.timeText}</span>
+                  )}
+                  {item?.subtitle && <span className={styles.eventSubtitle}>{item.subtitle}</span>}
+                </span>
+              )}
             </span>
           );
         }}

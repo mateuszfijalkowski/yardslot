@@ -132,8 +132,7 @@ export const pl = {
   },
   publicCalendar: {
     title: 'Zarezerwuj przyjazd',
-    intro:
-      'Wybierz typ awizacji i liczbę aut, a potem dzień i godzinę startu. Kolor, ikona i opis pokazują, ile jest wolnych terminów.',
+    intro: 'Wybierz typ i liczbę aut, potem dzień i godzinę startu.',
     type: 'Typ awizacji',
     vehicleCount: 'Liczba aut',
     decrease: 'Mniej aut',
@@ -149,6 +148,10 @@ export const pl = {
     slotsCount: (n: number) => `Wolnych startów: ${n}`,
     slotLabel: (time: string) => `Rezerwuj start o ${time}`,
     freeSlotEvent: 'wolne',
+    freeBand: 'Wolne',
+    startsCount: (n: number) => `${n} ${plural(n, ['start', 'starty', 'startów'])}`,
+    bandFilter: (from: string, to: string) => `Starty ${from}–${to}`,
+    showAll: 'Pokaż cały dzień',
   },
   booking: {
     title: 'Rezerwacja przyjazdu',
@@ -170,7 +173,8 @@ export const pl = {
     vins: 'Numery VIN',
     vinsHintPickup: (n: number) =>
       `Przy odbiorze podaj VIN każdego auta (${n}) – po jednym w linii.`,
-    vinsHintDelivery: 'Przy dostawie VIN-y są opcjonalne – możesz je uzupełnić później.',
+    vinsHintDelivery:
+      'Przy dostawie VIN-y są opcjonalne. Możesz je dopisać później przez link do zarządzania awizacją z e-maila potwierdzającego.',
     vinCount: (n: number, expected: number) => `VIN-ów: ${n} z ${expected}`,
     vinErrors: {
       empty: 'pusty wiersz',

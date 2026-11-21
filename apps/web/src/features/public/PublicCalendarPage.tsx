@@ -9,13 +9,14 @@ import {
   type CalendarView,
   YardCalendar,
 } from '../../components/calendar/YardCalendar';
-import { PageHeader } from '../../components/layout/PageHeader';
 import { OccupancyBadge } from '../../components/ui/Badge';
+import { Button } from '../../components/ui/Button';
 import { SegmentedControl } from '../../components/ui/Choice';
-import { Alert, Card, Skeleton } from '../../components/ui/Feedback';
+import { Alert, Skeleton } from '../../components/ui/Feedback';
 import { PHONE_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import { pl } from '../../i18n/pl';
-import { addLocalDays, formatDateLong, todayLocal } from '../../lib/time';
+import { addLocalDays, formatDateLong, formatTime, localDate, todayLocal } from '../../lib/time';
+import { mergeSlotsIntoRanges } from './availability-ranges';
 import styles from './PublicCalendarPage.module.scss';
 import { SlotList } from './SlotList';
 import { VehicleCountStepper } from './VehicleCountStepper';
@@ -47,9 +48,9 @@ function eachDay(from: string, to: string): string[] {
 }
 
 /**
- * Strona główna: publiczny kalendarz dostępności (bez danych osobowych innych rezerwacji).
- * Widoki: miesiąc (poziomy zajętości dni), tydzień i dzień (wolne godziny startu) – wybór godziny
- * prowadzi do formularza rezerwacji. Na telefonie domyślnie widok dnia.
+ * Strona główna: publiczny kalendarz dostępności (bez danych osobowych innych rezerwacji),
+ * na tablecie i desktopie mieszczący się na jednym ekranie. Widoki: miesiąc (poziomy zajętości dni),
+ * tydzień i dzień (pasma wolnego czasu) – obok lista godzin startu prowadząca do rezerwacji.
  */
 export function PublicCalendarPage() {
   const navigate = useNavigate();
@@ -64,6 +65,8 @@ export function PublicCalendarPage() {
 
   const [view, setView] = useState<CalendarView>(isPhone ? 'day' : 'month');
   const [range, setRange] = useState<CalendarRange | null>(null);
+  /** Pasmo kliknięte w widoku dnia/tygodnia – lista godzin pokazuje wtedy tylko jego starty. */
+  const [band, setBand] = useState<{ from: string; to: string } | null>(null);
 
   const update = (patch: Record<string, string | null>) => {
     const next = new URLSearchParams(params);
@@ -73,6 +76,18 @@ export function PublicCalendarPage() {
     }
     setParams(next, { replace: true });
   };
+
+  const tz = yard.data?.timezone;
+  const granularity = yard.data?.slotGranularityMinutes ?? 15;
+  const todayKey = todayLocal(tz);
+
+  // Pierwszy dzień z wolnymi terminami (14 dni) – od niego startuje kalendarz i lista godzin.
+  const upcoming = useAvailability(todayKey, addLocalDays(todayKey, 13), vehicleCount);
+  const firstFreeDay = upcoming.data?.days.find((d) => d.freeSlotCount > 0)?.date;
+  useEffect(() => {
+    if (!selectedDate && firstFreeDay) update({ dzien: firstFreeDay });
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tylko pierwsze ustalenie dnia
+  }, [firstFreeDay]);
 
   const monthActive = range !== null && range.view === 'month';
   const availability = useAvailability(
@@ -85,18 +100,6 @@ export function PublicCalendarPage() {
   const daySlots = useSlotsForDays(gridDays, vehicleCount);
   const selectedSlots = useSlots(selectedDate, vehicleCount);
 
-  const tz = yard.data?.timezone;
-  // Pierwszy dzień z wolnymi terminami (14 dni) – od niego startuje kalendarz i lista godzin,
-  // żeby wieczorem lub w niedzielę nie otwierać pustego dnia.
-  const todayKey = todayLocal(tz);
-  const upcoming = useAvailability(todayKey, addLocalDays(todayKey, 13), vehicleCount);
-  const firstFreeDay = upcoming.data?.days.find((d) => d.freeSlotCount > 0)?.date;
-  useEffect(() => {
-    if (!selectedDate && firstFreeDay) update({ dzien: firstFreeDay });
-    // eslint-disable-next-line react-hooks/exhaustive-deps -- tylko pierwsze ustalenie dnia
-  }, [firstFreeDay]);
-  const granularity = yard.data?.slotGranularityMinutes ?? 15;
-
   // Dni minione bez etykiety (zamiast mylącego „Zamknięte”) – nie da się ich zarezerwować.
   const dayLevels = useMemo(
     () =>
@@ -108,13 +111,17 @@ export function PublicCalendarPage() {
     [availability.data, todayKey],
   );
 
+  // Widok dnia/tygodnia: pasma wolnego czasu zamiast pojedynczych startów.
   const items: CalendarItem[] = daySlots.flatMap((q) =>
-    (q.data?.slots ?? []).map((slot) => ({
-      id: slot.startAt,
-      title: t.freeSlotEvent,
-      start: slot.startAt,
-      end: new Date(Date.parse(slot.startAt) + granularity * 60_000).toISOString(),
+    mergeSlotsIntoRanges(q.data?.slots ?? [], granularity).map((r) => ({
+      id: `${r.firstStart}|${r.lastStart}`,
+      title: t.freeBand,
+      subtitle: `${formatTime(r.firstStart, tz)}–${formatTime(r.lastStart, tz)} · ${t.startsCount(r.count)}`,
+      start: r.firstStart,
+      end: r.blockEnd,
       tone: 'success' as const,
+      icon: 'check' as const,
+      variant: 'availability' as const,
     })),
   );
 
@@ -123,52 +130,72 @@ export function PublicCalendarPage() {
     void navigate(`/rezerwacja?${query.toString()}`);
   };
 
-  const handleRange = (next: CalendarRange) => {
-    setRange(next);
-    if (next.view === 'day') update({ dzien: next.from });
+  const pickBand = (id: string) => {
+    const [from, to] = id.split('|') as [string, string];
+    setBand({ from, to });
+    update({ dzien: localDate(from, tz) });
   };
 
-  const duration = availability.data?.durationMinutes ?? selectedSlots.data?.durationMinutes;
+  const handleRange = (next: CalendarRange) => {
+    setRange(next);
+    if (next.view === 'day') {
+      setBand(null);
+      update({ dzien: next.from });
+    }
+  };
+
+  const duration = upcoming.data?.durationMinutes ?? selectedSlots.data?.durationMinutes;
 
   return (
-    <div className={styles.page}>
-      <PageHeader title={t.title} description={t.intro} />
+    <div className={styles.page} data-fit-screen="">
+      <header className={styles.head}>
+        <div className={styles.titles}>
+          <h1 className={styles.title}>{t.title}</h1>
+          <p className={styles.intro}>{t.intro}</p>
+        </div>
+        <div className={styles.controls}>
+          <SegmentedControl
+            legend={t.type}
+            value={type}
+            onChange={(value) => update({ typ: value })}
+            options={[
+              { value: 'DELIVERY', label: pl.appointmentType.DELIVERY, icon: 'delivery' },
+              { value: 'PICKUP', label: pl.appointmentType.PICKUP, icon: 'pickup' },
+            ]}
+          />
+          <VehicleCountStepper
+            inline
+            value={vehicleCount}
+            max={maxVehicles}
+            onChange={(value) => {
+              setBand(null);
+              update({ auta: String(value) });
+            }}
+          />
+          {duration !== undefined && <p className={styles.duration}>{t.handlingTime(duration)}</p>}
+        </div>
+      </header>
 
       {yard.isError && <Alert tone="danger" title={pl.errors.loadFailed} role="alert" />}
-
-      <div className={styles.controls}>
-        <SegmentedControl
-          legend={t.type}
-          hideLegend={false}
-          value={type}
-          onChange={(value) => update({ typ: value })}
-          options={[
-            { value: 'DELIVERY', label: pl.appointmentType.DELIVERY, icon: 'delivery' },
-            { value: 'PICKUP', label: pl.appointmentType.PICKUP, icon: 'pickup' },
-          ]}
-        />
-        <VehicleCountStepper
-          value={vehicleCount}
-          max={maxVehicles}
-          onChange={(value) => update({ auta: String(value) })}
-        />
-        {duration !== undefined && <p className={styles.duration}>{t.handlingTime(duration)}</p>}
-      </div>
 
       <div className={styles.layout}>
         <div className={styles.calendarCol}>
           {yard.data && !upcoming.isPending ? (
             <YardCalendar
-              initialDate={selectedDate ?? firstFreeDay ?? todayKey}
               label={pl.nav.home}
+              fillHeight={!isPhone}
+              initialDate={selectedDate ?? firstFreeDay ?? todayKey}
               view={view}
               onViewChange={setView}
               views={['day', 'week', 'month']}
               items={items}
               dayLevels={monthActive ? dayLevels : undefined}
               selectedDate={selectedDate}
-              onDateClick={(date) => update({ dzien: date })}
-              onItemClick={book}
+              onDateClick={(date) => {
+                setBand(null);
+                update({ dzien: date });
+              }}
+              onItemClick={pickBand}
               onRangeChange={handleRange}
               businessHours={toBusinessHours(yard.data)}
               slotMinTime={hoursBounds(yard.data).min}
@@ -176,23 +203,37 @@ export function PublicCalendarPage() {
               timeZone={yard.data.timezone}
             />
           ) : (
-            <Skeleton height="480px" />
+            <Skeleton height="100%" />
           )}
         </div>
 
-        <aside className={styles.side}>
-          <Card title={t.freeSlots} headingLevel={2}>
+        <aside className={styles.side} aria-label={t.freeSlots}>
+          <section className={styles.panel} aria-labelledby="free-slots-title">
+            <h2 id="free-slots-title" className={styles.panelTitle}>
+              {t.freeSlots}
+            </h2>
             {selectedDate ? (
               <>
                 <p className={styles.sideDate}>{formatDateLong(selectedDate)}</p>
-                <SlotList query={selectedSlots} timezone={tz} onPick={book} />
+                {band && (
+                  <div className={styles.bandInfo}>
+                    <span>{t.bandFilter(formatTime(band.from, tz), formatTime(band.to, tz))}</span>
+                    <Button size="sm" variant="ghost" onClick={() => setBand(null)}>
+                      {t.showAll}
+                    </Button>
+                  </div>
+                )}
+                <SlotList query={selectedSlots} timezone={tz} onPick={book} band={band} />
               </>
             ) : (
               <p className={styles.muted}>{t.pickDay}</p>
             )}
-          </Card>
+          </section>
 
-          <Card title={t.legend} headingLevel={2}>
+          <section className={styles.panel} aria-labelledby="legend-title">
+            <h2 id="legend-title" className={styles.panelTitle}>
+              {t.legend}
+            </h2>
             <ul className={styles.legend}>
               {Object.values(OccupancyLevel).map((level) => (
                 <li key={level}>
@@ -201,12 +242,14 @@ export function PublicCalendarPage() {
                 </li>
               ))}
             </ul>
-          </Card>
+          </section>
 
           {yard.data && (
-            <Card title={t.hours} headingLevel={2}>
+            <section className={styles.panel} aria-labelledby="hours-title">
+              <h2 id="hours-title" className={styles.panelTitle}>
+                {t.hours}
+              </h2>
               <p className={styles.yardName}>{yard.data.name}</p>
-              <p className={styles.muted}>{yard.data.address}</p>
               <dl className={styles.hours}>
                 {yard.data.operatingHours.map((d) => (
                   <div key={d.weekday}>
@@ -215,7 +258,7 @@ export function PublicCalendarPage() {
                   </div>
                 ))}
               </dl>
-            </Card>
+            </section>
           )}
         </aside>
       </div>

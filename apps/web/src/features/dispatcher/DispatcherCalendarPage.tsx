@@ -12,7 +12,6 @@ import {
   type CalendarView,
   YardCalendar,
 } from '../../components/calendar/YardCalendar';
-import { PageHeader } from '../../components/layout/PageHeader';
 import { Checkbox } from '../../components/ui/Choice';
 import { Alert } from '../../components/ui/Feedback';
 import { useToast } from '../../components/ui/toast-context';
@@ -24,11 +23,13 @@ import styles from './Panel.module.scss';
 
 const t = pl.dispatcher;
 const EDITABLE = new Set(['PENDING_VERIFICATION', 'CONFIRMED']);
+const PAST = new Set(['COMPLETED', 'NO_SHOW', 'REJECTED']);
 
 /**
- * Kalendarz placu dla personelu: dzień / tydzień / miesiąc / lista, kolory i ikony statusów.
- * Dyspozytor przekłada awizacje przeciągnięciem – dostępność sprawdza serwer (transakcja + blokada),
- * przy odmowie zdarzenie wraca na miejsce i pokazuje się powód.
+ * Kalendarz placu dla personelu (na jednym ekranie na tablecie/desktopie): dzień / tydzień /
+ * miesiąc / lista. Zdarzenie: rejestracja (mono, pogrubiona) + godzina, liczba aut i firma; status
+ * kolorem, ikoną z etykietą; anulowane – paski i przekreślenie, zakończone – wyciszone.
+ * Dyspozytor przekłada awizacje przeciągnięciem – dostępność sprawdza serwer.
  */
 export function DispatcherCalendarPage() {
   const isPhone = useMediaQuery(PHONE_QUERY);
@@ -46,15 +47,19 @@ export function DispatcherCalendarPage() {
 
   const items: CalendarItem[] = (calendar.data ?? []).map((appt) => {
     const ui = APPOINTMENT_STATUS_UI[appt.status];
+    const variant =
+      appt.status === 'CANCELLED' ? 'cancelled' : PAST.has(appt.status) ? 'past' : undefined;
     return {
       id: appt.id,
-      title: `${appt.truckPlate} · ${pl.format.vehicles(appt.vehicleCount)}`,
+      title: appt.truckPlate,
+      subtitle: [pl.format.vehicles(appt.vehicleCount), appt.company].filter(Boolean).join(' · '),
       start: appt.startAt,
       end: appt.endAt,
       tone: ui.tone,
       icon: ui.icon,
       iconLabel: ui.label,
       monoTitle: true,
+      ...(variant && { variant }),
       editable: canDrag && EDITABLE.has(appt.status),
     };
   });
@@ -71,9 +76,7 @@ export function DispatcherCalendarPage() {
             tone: 'danger',
             title: error.message,
             ...(error instanceof ApiError &&
-              error.code === 'SLOT_UNAVAILABLE' && {
-                description: pl.booking.conflictPick,
-              }),
+              error.code === 'SLOT_UNAVAILABLE' && { description: pl.booking.conflictPick }),
           });
         },
       },
@@ -81,22 +84,23 @@ export function DispatcherCalendarPage() {
   };
 
   return (
-    <>
-      <PageHeader
-        title={t.calendarTitle}
-        description={canDrag ? t.dragHint : undefined}
-        actions={
-          <Checkbox
-            label={t.showInactive}
-            checked={showInactive}
-            onChange={(e) => setShowInactive(e.target.checked)}
-          />
-        }
-      />
+    <div className={styles.fitPage} data-fit-screen="">
+      <header className={styles.pageHead}>
+        <div>
+          <h1 className={styles.pageTitle}>{t.calendarTitle}</h1>
+          {canDrag && <p className={styles.pageHint}>{t.dragHint}</p>}
+        </div>
+        <Checkbox
+          label={t.showInactive}
+          checked={showInactive}
+          onChange={(e) => setShowInactive(e.target.checked)}
+        />
+      </header>
       {calendar.isError && <Alert tone="danger" role="alert" title={calendar.error.message} />}
       <div className={styles.surface}>
         <YardCalendar
           label={t.calendarTitle}
+          fillHeight={!isPhone}
           view={view}
           onViewChange={setView}
           items={items}
@@ -106,6 +110,6 @@ export function DispatcherCalendarPage() {
           {...(yard.data && { timeZone: yard.data.timezone })}
         />
       </div>
-    </>
+    </div>
   );
 }

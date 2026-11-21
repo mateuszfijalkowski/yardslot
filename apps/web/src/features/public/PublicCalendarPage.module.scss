@@ -1,41 +1,70 @@
 @use 'mixins' as *;
 
+// Telefon: zwykłe przewijanie. Tablet/desktop: cała strona na jednym ekranie –
+// kalendarz i panel boczny przewijają się w środku (wysokość nagłówka: AppShell, --header-h).
 .page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+
+  @include from($bp-tablet) {
+    height: calc(100dvh - var(--header-h) - var(--space-5) - var(--space-4));
+    min-height: 520px;
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+}
+
+.titles {
   display: grid;
-  gap: var(--space-5);
+  gap: 2px;
+}
+
+.title {
+  @include display-text(var(--text-2xl));
+}
+
+.intro {
+  color: var(--color-muted);
 }
 
 .controls {
   display: flex;
   flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-4) var(--space-6);
-  padding: var(--space-4);
-  background: var(--color-surface);
-  border: var(--border-width) solid var(--color-border-subtle);
-  border-radius: var(--radius-lg);
+  align-items: center;
+  gap: var(--space-3) var(--space-5);
 }
 
 .duration {
-  display: flex;
-  align-items: center;
-  min-height: var(--touch);
   font-weight: 600;
+  white-space: nowrap;
 }
 
 .layout {
   display: grid;
-  gap: var(--space-5);
+  gap: var(--space-4);
+  flex: 1 1 auto;
+  min-height: 0;
+
+  @include from($bp-tablet) {
+    grid-template-columns: minmax(0, 1fr) 300px;
+  }
 
   @include from($bp-desktop) {
     grid-template-columns: minmax(0, 1fr) 340px;
-    align-items: start;
   }
 }
 
 .calendarCol {
   min-width: 0;
-  padding: var(--space-4);
+  min-height: 0;
+  padding: var(--space-3);
   background: var(--color-surface);
   border: var(--border-width) solid var(--color-border-subtle);
   border-radius: var(--radius-lg);
@@ -47,17 +76,49 @@
 
 .side {
   display: grid;
-  gap: var(--space-4);
+  gap: var(--space-3);
   align-content: start;
+  min-height: 0;
+
+  @include from($bp-tablet) {
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 2px;
+  }
+}
+
+.panel {
+  display: grid;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.panelTitle {
+  @include display-text(var(--text-lg));
 }
 
 .sideDate {
-  margin-bottom: var(--space-3);
   font-weight: 700;
 
   &::first-letter {
     text-transform: uppercase;
   }
+}
+
+.bandInfo {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--color-success-bg);
+  color: var(--color-success-text);
+  font-weight: 600;
 }
 
 .muted {
@@ -73,7 +134,7 @@
 
   li {
     display: grid;
-    gap: var(--space-1);
+    gap: 2px;
     justify-items: start;
   }
 }
@@ -84,8 +145,8 @@
 
 .hours {
   display: grid;
-  gap: var(--space-1);
-  margin: var(--space-3) 0 0;
+  gap: 2px;
+  margin: 0;
 
   div {
     display: flex;

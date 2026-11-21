@@ -1,6 +1,9 @@
 @use 'mixins' as *;
 
 .shell {
+  // Wysokość nagłówka (64 px + pasek 4 px) – widoki „na jeden ekran” odejmują ją od 100dvh.
+  --header-h: 68px;
+
   min-height: 100dvh;
   display: flex;
   flex-direction: column;
@@ -29,7 +32,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-4);
-  min-height: 64px;
+  height: var(--header-h);
   padding: var(--space-2) var(--space-4);
   background: var(--color-surface);
   border-bottom: 4px solid var(--color-primary);
@@ -179,5 +182,13 @@
 
   @include from($bp-tablet) {
     padding: var(--space-6) var(--space-6) var(--space-16);
+  }
+
+  // Widoki „na jeden ekran” (kalendarze) – mniejsze marginesy, bez przewijania strony.
+  &:has([data-fit-screen]) {
+    @include from($bp-tablet) {
+      max-width: none;
+      padding: var(--space-5) var(--space-6) var(--space-4);
+    }
   }
 }

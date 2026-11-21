@@ -113,6 +113,7 @@ export const routes: RouteObject[] = [
     ? [
         {
           path: '/dev/ui',
+          hydrateFallbackElement: <Spinner label />,
           lazy: async () => ({ Component: (await import('../dev-ui/DevUiPage')).DevUiPage }),
         },
       ]

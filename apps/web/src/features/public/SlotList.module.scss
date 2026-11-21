@@ -20,8 +20,6 @@
   margin: 0;
   padding: 0;
   list-style: none;
-  max-height: 360px;
-  overflow-y: auto;
 
   @include tabular;
 }

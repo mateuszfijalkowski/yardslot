@@ -38,9 +38,20 @@
 
   @include tabular;
 
-  // Nagłówki dni i godzin – krój nagłówkowy, jak oznakowanie.
-  :global(.fc) {
-    font-size: var(--text-sm);
+  // Większe pismo w siatce (FullCalendar 7 ma klasy z hashem – rozmiar ustawiamy na korzeniu).
+  font-size: var(--text-md);
+}
+
+// Tryb „na jeden ekran”: kalendarz wypełnia rodzica, siatka przewija się w środku.
+.fill {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+
+  > :last-child {
+    flex: 1 1 auto;
+    min-height: 0;
   }
 }
 
@@ -103,15 +114,18 @@
 
 // Zdarzenia: ton statusu (tło + pasek + tekst) – kolor nigdy nie jest jedynym nośnikiem (ikona z etykietą).
 .event {
+  // Rozmiar bloku jako kontener – w wąskim/niskim bloku zostaje sama rejestracja (bez urwanych opisów).
+  container-type: size;
   border-radius: var(--radius-sm) !important;
   border: 0 !important;
-  border-left: 4px solid var(--event-solid) !important;
+  border-left: 5px solid var(--event-solid) !important;
   background: var(--event-bg) !important;
   color: var(--event-text) !important;
   overflow: hidden;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--event-solid) 35%, transparent);
 }
 
-@each $tone in success, warning, danger, neutral, info {
+@each $tone in success, warning, danger, neutral, info, inactive {
   .#{$tone} {
     --event-bg: var(--color-#{$tone}-bg);
     --event-text: var(--color-#{$tone}-text);
@@ -119,19 +133,70 @@
   }
 }
 
+// Anulowana: ukośne paski + przekreślenie – rozpoznawalna także bez rozróżniania kolorów.
+.cancelled {
+  background: repeating-linear-gradient(
+    -45deg,
+    var(--event-bg) 0 8px,
+    color-mix(in srgb, var(--event-solid) 18%, var(--event-bg)) 8px 16px
+  ) !important;
+
+  .eventTitle {
+    text-decoration: line-through;
+    text-decoration-thickness: 2px;
+  }
+}
+
+// Przeszłe (zakończone, niestawienia) – wyciszone, żeby wzrok trafiał w bieżące i przyszłe.
+.past {
+  opacity: 0.6;
+}
+
+// Pasmo wolnego czasu w kalendarzu publicznym – szeroki, spokojny blok z jednym opisem.
+.availability {
+  border-left-width: 6px !important;
+
+  .eventTitle {
+    font-family: var(--font-ui);
+    font-weight: 700;
+  }
+}
+
 .eventInner {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  padding: 2px var(--space-1);
   color: var(--event-text);
+  font-size: var(--text-sm);
+  line-height: 1.25;
+}
+
+.eventLine {
   display: flex;
   align-items: center;
   gap: var(--space-1);
   min-width: 0;
-  padding: 1px var(--space-1);
-  font-size: var(--text-xs);
-  line-height: 1.3;
 
   svg {
     flex: none;
   }
+}
+
+.eventMeta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-2);
+  font-size: var(--text-xs);
+  opacity: 0.95;
+}
+
+.eventSubtitle {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .eventTime {
@@ -139,10 +204,35 @@
   white-space: nowrap;
 }
 
+@container (max-width: 110px) {
+  .eventMeta {
+    display: none;
+  }
+}
+
+// Wąski blok (kilka lawet naraz w widoku tygodnia): bez ikony, mniejszy krój – zostaje rejestracja.
+@container (max-width: 120px) {
+  .eventLine svg {
+    display: none;
+  }
+
+  .eventTitle {
+    font-size: var(--text-xs);
+    letter-spacing: 0;
+  }
+}
+
+@container (max-height: 36px) {
+  .eventMeta {
+    display: none;
+  }
+}
+
 .eventTitle {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  font-weight: 700;
 }
 
 .mono {
