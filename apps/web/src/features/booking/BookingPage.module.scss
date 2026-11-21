@@ -180,11 +180,7 @@
   padding-top: var(--space-4);
   border-top: var(--border-width) solid var(--color-border-subtle);
 
-  @include until($bp-tablet) {
-    > * {
-      flex: 1 1 auto;
-    }
-  }
+  // Bez rozciągania przycisków – w miejscu „Dalej” na ostatnim kroku nie może pojawić się „Wstecz”.
 }
 
 .cancelLink {

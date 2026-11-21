@@ -50,12 +50,6 @@ export function BookingPage() {
   } | null>(null);
   const headingRef = useRef<HTMLHeadingElement>(null);
   const firstRender = useRef(true);
-  /**
-   * „Wyślij” jest aktywny dopiero chwilę po wejściu na podsumowanie – na telefonach dotknięcie
-   * „Dalej” trafiało w pojawiający się w tym samym miejscu przycisk wysyłki.
-   */
-  const [readyStep, setReadyStep] = useState<number | null>(null);
-  const submitReady = readyStep === step;
 
   const initialStart = params.get('start') ?? '';
   const form = useForm<BookingFormValues>({
@@ -91,12 +85,6 @@ export function BookingPage() {
       return;
     }
     headingRef.current?.focus();
-  }, [step]);
-
-  useEffect(() => {
-    if (step !== LAST_STEP) return;
-    const timer = window.setTimeout(() => setReadyStep(step), 400);
-    return () => window.clearTimeout(timer);
   }, [step]);
 
   const goNext = async () => {
@@ -151,7 +139,8 @@ export function BookingPage() {
   const today = todayLocal(tz);
   const lastDay = addLocalDays(today, yard.data?.bookingHorizonDays ?? 21);
   const onSubmit = (event: React.FormEvent) => {
-    if (step !== LAST_STEP || !submitReady) {
+    // Enter w polu na wcześniejszym kroku nie wysyła formularza.
+    if (step !== LAST_STEP) {
       event.preventDefault();
       return;
     }
@@ -373,6 +362,21 @@ export function BookingPage() {
               )}
               {generalError && <Alert tone="danger" role="alert" title={generalError} />}
               <Summary values={values} timezone={tz} onEdit={setStep} />
+              {/*
+                „Wyślij” celowo w innym miejscu niż „Dalej” (pełna szerokość nad nawigacją): na
+                telefonach dotknięcie „Dalej” w kroku 4 trafiało w przycisk pojawiający się w tym
+                samym miejscu i wysyłało formularz bez obejrzenia podsumowania.
+              */}
+              <Button
+                type="submit"
+                variant="primary"
+                size="lg"
+                iconStart="check"
+                fullWidth
+                loading={create.isPending}
+              >
+                {t.submit}
+              </Button>
             </div>
           )}
 
@@ -386,27 +390,9 @@ export function BookingPage() {
                 {pl.nav.home}
               </Link>
             )}
-            {step < LAST_STEP ? (
-              <Button
-                key="next"
-                variant="primary"
-                iconEnd="chevronRight"
-                onClick={() => void goNext()}
-              >
+            {step < LAST_STEP && (
+              <Button variant="primary" iconEnd="chevronRight" onClick={() => void goNext()}>
                 {t.next}
-              </Button>
-            ) : (
-              // Osobny element (key) – dotknięcie „Dalej” nie może trafić w „Wyślij”, który pojawia się
-              // w tym samym miejscu (na telefonach ten sam gest wysyłał formularz).
-              <Button
-                key="submit"
-                type="submit"
-                variant="primary"
-                iconStart="check"
-                disabled={!submitReady}
-                loading={create.isPending}
-              >
-                {t.submit}
               </Button>
             )}
           </div>
