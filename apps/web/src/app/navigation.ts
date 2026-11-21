@@ -16,6 +16,7 @@ export function navItemsFor(user: CurrentUser | null | undefined): NavItem[] {
   if (user.role === 'CARRIER') {
     items.push({ to: '/przewoznik', label: pl.nav.carrierPanel, icon: 'truck' });
   } else {
+    items.push({ to: '/brama', label: pl.nav.gate, icon: 'barrier' });
     items.push({ to: '/panel', label: pl.nav.staffCalendar, icon: 'viewWeek', end: true });
     if (user.role !== 'GATE') {
       items.push({ to: '/panel/weryfikacja', label: pl.nav.queue, icon: 'hourglass' });
@@ -30,5 +31,6 @@ export function navItemsFor(user: CurrentUser | null | undefined): NavItem[] {
 
 /** Domyślny widok po zalogowaniu zależnie od roli. */
 export function homeFor(user: CurrentUser): string {
-  return user.role === 'CARRIER' ? '/przewoznik' : '/panel';
+  if (user.role === 'CARRIER') return '/przewoznik';
+  return user.role === 'GATE' ? '/brama' : '/panel';
 }

@@ -8,6 +8,7 @@ import { cx } from '../components/ui/cx';
 import { Drawer } from '../components/ui/Dialog';
 import { useToast } from '../components/ui/toast-context';
 import { pl } from '../i18n/pl';
+import { useLiveUpdates } from '../features/live/useLiveUpdates';
 import { type ThemeMode, useTheme } from '../theme/theme';
 import styles from './AppShell.module.scss';
 import { navItemsFor } from './navigation';
@@ -36,6 +37,7 @@ export function AppShell() {
   const toast = useToast();
   const [menuOpen, setMenuOpen] = useState(false);
   const items = navItemsFor(user);
+  const live = useLiveUpdates(user);
 
   const doLogout = () => {
     setMenuOpen(false);
@@ -85,6 +87,16 @@ export function AppShell() {
         </nav>
 
         <div className={styles.actions}>
+          {live && (
+            <span
+              className={cx(styles.live, styles[`live-${live}`])}
+              role="status"
+              title={pl.live[live]}
+            >
+              <span className={styles.liveDot} aria-hidden="true" />
+              <span className={styles.liveLabel}>{pl.live[live]}</span>
+            </span>
+          )}
           <ThemeToggle />
           {user ? (
             <div className={styles.account}>
@@ -141,6 +153,13 @@ export function AppShell() {
           )}
         </nav>
       </Drawer>
+
+      {live === 'offline' && (
+        <div className={styles.offlineBar} role="alert">
+          <Icon name="warning" size={20} />
+          <span>{pl.live.offlineBar}</span>
+        </div>
+      )}
 
       <main id="main" className={styles.main} tabIndex={-1}>
         <Outlet />

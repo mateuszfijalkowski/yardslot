@@ -118,6 +118,7 @@ export const pl = {
     queue: 'Do weryfikacji',
     appointments: 'Awizacje',
     carrierPanel: 'Panel przewoźnika',
+    gate: 'Brama',
     admin: 'Administracja',
     adminUsers: 'Użytkownicy',
     adminYard: 'Plac',
@@ -125,6 +126,14 @@ export const pl = {
     adminAudit: 'Log audytu',
     adminNav: 'Nawigacja administracji',
     themeToggle: 'Zmień motyw',
+  },
+  /** Odświeżanie na żywo (SSE). */
+  live: {
+    connecting: 'Łączenie…',
+    live: 'Na żywo',
+    offline: 'Brak połączenia',
+    offlineBar:
+      'Utracono połączenie na żywo – dane mogą być nieaktualne. Wznawiam połączenie automatycznie.',
   },
   roles: {
     CARRIER: 'Przewoźnik',
@@ -264,6 +273,7 @@ export const pl = {
     soon: 'Panel przewoźnika (moje awizacje, kierowcy, lawety, OCP) powstaje w kolejnym etapie. Do tego czasu możesz rezerwować przez kalendarz dostępności.',
   },
   dispatcher: {
+    exportCsv: 'Eksport CSV',
     calendarTitle: 'Kalendarz placu',
     showInactive: 'Pokaż anulowane i odrzucone',
     dragHint: 'Przeciągnij awizację, aby ją przełożyć – dostępność sprawdzi serwer.',
@@ -349,6 +359,36 @@ export const pl = {
     reasonHint: 'Przewoźnik zobaczy powód w wiadomości.',
     editTitle: 'Edycja awizacji',
     time: 'Godzina startu',
+  },
+  /** Widok bramy (ochrona). */
+  gate: {
+    title: 'Brama',
+    codeTitle: 'Wjazd kodem',
+    codeLabel: 'Kod wjazdu (z QR lub potwierdzenia)',
+    codeInvalid: 'Kod ma 8 znaków (litery i cyfry), np. KJWY99SH.',
+    checkIn: 'Wjazd',
+    checkOut: 'Wyjazd',
+    noShow: 'Nie przyjechał',
+    noShowConfirm: (plate: string) => `Oznaczyć ${plate} jako „nie przyjechał”?`,
+    noShowHint: 'Termin zostanie zwolniony. Przewoźnik zobaczy ten status w historii awizacji.',
+    scan: 'Skanuj QR',
+    scanTitle: 'Skanowanie kodu QR',
+    scanHint: 'Ustaw kod QR z potwierdzenia w ramce. Wjazd zarejestruje się automatycznie.',
+    closeScanner: 'Zamknij',
+    cameraDenied: 'Brak dostępu do kamery – zezwól na nią w przeglądarce albo wpisz kod ręcznie.',
+    cameraUnsupported: 'Ta przeglądarka nie obsługuje kamery – wpisz kod ręcznie.',
+    search: 'Szukaj',
+    searchPlaceholder: 'Rejestracja, numer awizacji lub kod',
+    filter: 'Pokaż',
+    filters: {
+      waiting: (n: number) => `Oczekujące (${n})`,
+      onYard: (n: number) => `Na placu (${n})`,
+      all: (n: number) => `Wszystkie (${n})`,
+    },
+    empty: 'Brak awizacji w tym widoku.',
+    late: 'Spóźnienie',
+    arrivedLate: 'Przyjazd po czasie',
+    checkedIn: (plate: string) => `Wjazd: ${plate}`,
   },
   /** Zarządzanie awizacją przez link z maila (gość bez konta). */
   manage: {

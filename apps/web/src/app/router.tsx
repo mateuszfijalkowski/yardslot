@@ -114,6 +114,19 @@ export const routes: RouteObject[] = [
         ],
       },
       {
+        path: 'brama',
+        lazy: async () => {
+          const { GatePage } = await import('../features/gate/GatePage');
+          return {
+            Component: () => (
+              <RequireRole roles={['GATE', 'DISPATCHER']}>
+                <GatePage />
+              </RequireRole>
+            ),
+          };
+        },
+      },
+      {
         path: 'admin',
         lazy: async () => {
           const { AdminLayout } = await import('../features/admin/AdminLayout');

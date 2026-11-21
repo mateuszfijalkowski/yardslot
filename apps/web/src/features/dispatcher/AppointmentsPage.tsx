@@ -6,10 +6,11 @@ import {
 } from '@yardslot/shared';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { useAppointmentList, useCarriers, usePublicYard } from '../../api/queries';
+import { API_BASE } from '../../api/client';
+import { useAppointmentList, useCarriers, useMe, usePublicYard } from '../../api/queries';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Badge, StatusBadge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
+import { Button, LinkButton } from '../../components/ui/Button';
 import { Checkbox } from '../../components/ui/Choice';
 import { type Column, DataTable, Pagination, type SortState } from '../../components/ui/DataTable';
 import { Alert, EmptyState } from '../../components/ui/Feedback';
@@ -83,6 +84,14 @@ export function AppointmentsPage() {
     ...(q && { q }),
   };
   const list = useAppointmentList(query);
+  const { data: me } = useMe();
+  const canExport = me?.role === 'DISPATCHER' || me?.role === 'ADMIN';
+  // Eksport z bieżącymi filtrami i sortowaniem (bez paginacji – serwer zwraca do 10 000 wierszy).
+  const exportUrl = `${API_BASE}/appointments/export.csv?${new URLSearchParams(
+    Object.entries(query)
+      .filter(([key]) => key !== 'page' && key !== 'pageSize')
+      .map(([key, value]) => [key, Array.isArray(value) ? value.join(',') : String(value)]),
+  ).toString()}`;
 
   const toggleStatus = (status: AppointmentStatus, checked: boolean) => {
     const next = checked ? [...statuses, status] : statuses.filter((s) => s !== status);
@@ -142,7 +151,16 @@ export function AppointmentsPage() {
 
   return (
     <>
-      <PageHeader title={t.listTitle} />
+      <PageHeader
+        title={t.listTitle}
+        actions={
+          canExport && (
+            <LinkButton href={exportUrl} download iconStart="download">
+              {t.exportCsv}
+            </LinkButton>
+          )
+        }
+      />
 
       <section className={styles.filters} aria-label={t.filters}>
         <Field label={t.search}>

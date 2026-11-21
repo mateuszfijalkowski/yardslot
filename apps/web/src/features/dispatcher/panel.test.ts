@@ -47,18 +47,26 @@ describe('nawigacja wg roli', () => {
     expect(navItemsFor(null).map((i) => i.to)).toEqual(['/']);
   });
 
-  it('dyspozytor ma kolejkę weryfikacji, ochrona nie', () => {
+  it('dyspozytor ma kolejkę weryfikacji, ochrona nie; admin ma administrację', () => {
     expect(navItemsFor(user('DISPATCHER')).map((i) => i.to)).toEqual([
       '/',
+      '/brama',
       '/panel',
       '/panel/weryfikacja',
       '/panel/awizacje',
     ]);
-    expect(navItemsFor(user('GATE')).map((i) => i.to)).toEqual(['/', '/panel', '/panel/awizacje']);
+    expect(navItemsFor(user('GATE')).map((i) => i.to)).toEqual([
+      '/',
+      '/brama',
+      '/panel',
+      '/panel/awizacje',
+    ]);
+    expect(navItemsFor(user('ADMIN')).map((i) => i.to)).toContain('/admin');
   });
 
-  it('po zalogowaniu: przewoźnik → panel przewoźnika, personel → panel', () => {
+  it('po zalogowaniu: przewoźnik → panel przewoźnika, ochrona → brama, dyspozytor → panel', () => {
     expect(homeFor(user('CARRIER'))).toBe('/przewoznik');
-    expect(homeFor(user('GATE'))).toBe('/panel');
+    expect(homeFor(user('GATE'))).toBe('/brama');
+    expect(homeFor(user('DISPATCHER'))).toBe('/panel');
   });
 });

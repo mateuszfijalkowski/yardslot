@@ -460,3 +460,16 @@ export function useYardImpact(yardId: string | undefined, from: string | null, t
     enabled: yardId !== undefined && from !== null && to !== null && from < to,
   });
 }
+
+/** Konfiguracja placu dla personelu (tolerancja spóźnienia, no-show) – ten sam odczyt co w panelu admina. */
+export const useStaffYard = useAdminYard;
+
+/** Brama: wjazd po kodzie z QR lub wpisanym ręcznie. */
+export function useGateCheckIn() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (code: string) =>
+      api('/gate/check-in', { method: 'POST', body: { code }, schema: appointmentResponseSchema }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: keys.appointments }),
+  });
+}
