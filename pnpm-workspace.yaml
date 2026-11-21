@@ -3,6 +3,19 @@ packages:
   - packages/*
   - e2e
 
+# Skrypty instalacyjne (postinstall) zależności: pnpm 12 domyślnie je blokuje.
+# true = dopuszczony, false = zablokowany na stałe.
+allowBuilds:
+  # Telemetria dociągana przez swagger-ui-dist – nie chcemy jej uruchamiać.
+  '@scarf/scarf': false
+
+# nestjs-zod 5.6.0 deklaruje peer @nestjs/* ^11, a projekt używa NestJS 12.
+# Zgodność zweryfikowana testami (apps/api/test/nestjs-zod-compat.e2e-spec.ts) – patrz ADR 0006.
+peerDependencyRules:
+  allowedVersions:
+    nestjs-zod>@nestjs/common: '12'
+    nestjs-zod>@nestjs/swagger: '12'
+
 # Wspólne wersje zależności używanych w kilku pakietach (w package.json: "catalog:").
 catalog:
   typescript: 6.0.3

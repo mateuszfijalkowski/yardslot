@@ -1,0 +1,46 @@
+import { z } from 'zod';
+
+/**
+ * Schemat zmiennych środowiskowych. Aplikacja nie wystartuje z niepoprawną konfiguracją
+ * (fail fast) – lepsze to niż błąd w połowie obsługi żądania.
+ *
+ * Wszystko, co zależy od środowiska (porty, URL-e, sekrety, SMTP), jest tutaj.
+ * Reguły placu (godziny, limity) NIE są tu – to dane w bazie edytowane przez admina.
+ */
+const booleanFromString = z
+  .enum(['true', 'false', '1', '0'])
+  .transform((value) => value === 'true' || value === '1');
+
+export const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  API_PORT: z.coerce.number().int().min(0).max(65535).default(3000),
+  /** Origin front-endu – jedyny dopuszczony przez CORS. */
+  WEB_ORIGIN: z.url().default('http://localhost:5173'),
+  APP_VERSION: z.string().default('dev'),
+
+  DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
+  REDIS_URL: z.url({ protocol: /^rediss?$/ }),
+
+  SMTP_HOST: z.string().min(1),
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535),
+  SMTP_SECURE: booleanFromString.default(false),
+  SMTP_USER: z.string().optional(),
+  SMTP_PASSWORD: z.string().optional(),
+  MAIL_FROM: z.string().min(3),
+});
+
+export type Env = z.infer<typeof envSchema>;
+
+/** Używane przez `ConfigModule.forRoot({ validate })`. Rzuca czytelny błąd z listą pól. */
+export function validateEnv(raw: Record<string, unknown>): Env {
+  const result = envSchema.safeParse(raw);
+  if (!result.success) {
+    const fields = result.error.issues
+      .map((issue) => `  - ${issue.path.join('.') || '(root)'}: ${issue.message}`)
+      .join('\n');
+    throw new Error(
+      `Niepoprawna konfiguracja środowiska (sprawdź plik .env, wzór w .env.example):\n${fields}`,
+    );
+  }
+  return result.data;
+}
