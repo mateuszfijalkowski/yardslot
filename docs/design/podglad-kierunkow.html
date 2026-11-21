@@ -1,0 +1,812 @@
+<title>YardSlot – kierunki wizualne</title>
+<meta name="claude:viewport-fit-sides" content="cover" />
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link
+  rel="stylesheet"
+  href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&family=JetBrains+Mono:wght@500&family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@500&family=Atkinson+Hyperlegible+Next:wght@400;600;800&family=Atkinson+Hyperlegible+Mono:wght@500&display=swap"
+/>
+<style>
+  /* Strona porównawcza: chrome strony neutralny i cichy; kierunki pokazane w panelach,
+     każdy panel dostaje własne tokeny (CSS custom properties) z kierunki.tokens.json. */
+  :root {
+    --page-bg: #f6f6f4;
+    --page-fg: #1d1e20;
+    --page-muted: #5c5d61;
+    --page-line: #d9d9d4;
+    --page-card: #ffffff;
+    --page-accent: #1d1e20;
+    --font-page: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme='light']) {
+      --page-bg: #151618;
+      --page-fg: #ececea;
+      --page-muted: #a4a5a9;
+      --page-line: #2e3034;
+      --page-card: #1c1d20;
+      --page-accent: #ececea;
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme='dark'] {
+    --page-bg: #151618;
+    --page-fg: #ececea;
+    --page-muted: #a4a5a9;
+    --page-line: #2e3034;
+    --page-card: #1c1d20;
+    --page-accent: #ececea;
+    color-scheme: dark;
+  }
+
+  * {
+    box-sizing: border-box;
+  }
+  body {
+    background: var(--page-bg);
+    color: var(--page-fg);
+    font-family: var(--font-page);
+    font-size: 15px;
+    line-height: 1.5;
+    padding-left: max(16px, env(safe-area-inset-left, 0px));
+    padding-right: max(16px, env(safe-area-inset-right, 0px));
+    padding-block: 0 4rem;
+  }
+  .wrap {
+    max-width: 1240px;
+    margin: 0 auto;
+  }
+  header.page {
+    padding-block: 2.5rem 1.5rem;
+    display: grid;
+    gap: 0.75rem;
+  }
+  .eyebrow {
+    font-size: 0.75rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--page-muted);
+    margin: 0;
+  }
+  h1 {
+    margin: 0;
+    font-size: clamp(1.7rem, 4vw, 2.4rem);
+    line-height: 1.15;
+    text-wrap: balance;
+  }
+  .lede {
+    margin: 0;
+    max-width: 68ch;
+    color: var(--page-muted);
+  }
+  nav.jump {
+    position: sticky;
+    top: env(safe-area-inset-top, 0px);
+    z-index: 5;
+    background: var(--page-bg);
+    border-bottom: 1px solid var(--page-line);
+    display: flex;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+    padding-block: 0.6rem;
+  }
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0 0 auto;
+    height: env(safe-area-inset-top, 0px);
+    z-index: 10;
+    background: var(--page-bg);
+  }
+  nav.jump a {
+    color: var(--page-fg);
+    text-decoration: none;
+    border: 1px solid var(--page-line);
+    padding: 0.4rem 0.8rem;
+    border-radius: 999px;
+    font-size: 0.9rem;
+    background: var(--page-card);
+  }
+  nav.jump a:focus-visible,
+  nav.jump a:hover {
+    border-color: var(--page-accent);
+    outline: none;
+  }
+
+  section.direction {
+    padding-block: 2.5rem 1rem;
+    border-bottom: 1px solid var(--page-line);
+    scroll-margin-top: 3.5rem;
+  }
+  .dir-head {
+    display: grid;
+    gap: 0.5rem;
+    grid-template-columns: minmax(0, 1fr);
+    margin-bottom: 1.25rem;
+  }
+  .dir-head h2 {
+    margin: 0;
+    font-size: 1.6rem;
+  }
+  .dir-head .tagline {
+    margin: 0;
+    font-size: 1.05rem;
+  }
+  .facts {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+    gap: 0.75rem 1.5rem;
+    margin: 0.5rem 0 0;
+  }
+  .facts div {
+    min-width: 0;
+  }
+  .facts dt {
+    font-size: 0.72rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--page-muted);
+  }
+  .facts dd {
+    margin: 0.15rem 0 0;
+  }
+
+  .themes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 520px), 1fr));
+    gap: 1rem;
+  }
+
+  /* ---------- Panel kierunku (wszystko z tokenów panelu) ---------- */
+  .panel {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--font-ui);
+    border-radius: 14px;
+    padding: 1.1rem;
+    display: grid;
+    gap: 1rem;
+    min-width: 0;
+    border: 1px solid var(--surface2);
+  }
+  .panel-label {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0.5rem;
+    flex-wrap: wrap;
+  }
+  .panel-label b {
+    font-size: 0.78rem;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+  }
+  .panel-label span {
+    font-size: 0.8rem;
+    color: var(--muted);
+  }
+  .brand {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.35rem;
+    letter-spacing: var(--display-tracking);
+    text-transform: var(--display-case);
+  }
+
+  .gate-card {
+    background: var(--surface);
+    border-radius: var(--radius);
+    padding: 1rem;
+    border: var(--card-border) solid var(--border-soft);
+    display: grid;
+    gap: 0.75rem;
+  }
+  .row {
+    display: flex;
+    gap: 0.5rem;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .between {
+    justify-content: space-between;
+  }
+  .time {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.7rem;
+    letter-spacing: var(--display-tracking);
+    font-variant-numeric: tabular-nums;
+  }
+  .plate {
+    font-family: var(--font-mono);
+    font-weight: 500;
+    font-size: 1.15rem;
+    letter-spacing: 0.06em;
+    border: 2px solid var(--text);
+    border-radius: 4px;
+    padding: 0.1rem 0.5rem;
+    background: var(--surface);
+  }
+  .meta {
+    color: var(--muted);
+    font-size: 0.92rem;
+  }
+  .mono {
+    font-family: var(--font-mono);
+    font-size: 0.9rem;
+  }
+  .badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.35rem;
+    font-size: 0.85rem;
+    font-weight: 600;
+    padding: 0.2rem 0.6rem;
+    border-radius: var(--badge-radius);
+    line-height: 1.3;
+  }
+  .badge svg {
+    width: 14px;
+    height: 14px;
+    flex: none;
+  }
+  .b-free {
+    background: var(--freeBg);
+    color: var(--freeText);
+  }
+  .b-limited {
+    background: var(--limitedBg);
+    color: var(--limitedText);
+  }
+  .b-full {
+    background: var(--fullBg);
+    color: var(--fullText);
+  }
+  .b-closed {
+    background: var(--closedBg);
+    color: var(--closedText);
+  }
+
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 0.6rem;
+  }
+  .btn {
+    min-height: var(--touch);
+    border-radius: var(--radius);
+    font: inherit;
+    font-weight: 700;
+    font-size: 1.02rem;
+    cursor: pointer;
+    padding: 0 1rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    border: var(--btn-border) solid transparent;
+  }
+  .btn svg {
+    width: 20px;
+    height: 20px;
+  }
+  .btn-primary {
+    background: var(--primary);
+    color: var(--onPrimary);
+    grid-column: 1 / -1;
+  }
+  .btn-secondary {
+    background: var(--surface);
+    color: var(--text);
+    border-color: var(--border);
+  }
+  .btn:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+  .btn.demo-focus {
+    outline: 3px solid var(--focus);
+    outline-offset: 2px;
+  }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.4rem;
+  }
+  .week {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 0.3rem;
+  }
+  .day {
+    background: var(--surface);
+    border-radius: calc(var(--radius) * 0.75);
+    padding: 0.35rem 0.2rem 0.4rem;
+    display: grid;
+    justify-items: center;
+    gap: 0.15rem;
+    min-width: 0;
+    border: 1px solid var(--border-soft);
+  }
+  .day .dn {
+    font-size: 0.7rem;
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+  }
+  .day .dd {
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+  .day .bar {
+    width: 70%;
+    height: 5px;
+    border-radius: 3px;
+  }
+  .day svg {
+    width: 15px;
+    height: 15px;
+  }
+  .lvl-free .bar {
+    background: var(--freeSolid);
+  }
+  .lvl-free svg {
+    color: var(--freeSolid);
+  }
+  .lvl-limited .bar {
+    background: var(--limitedSolid);
+  }
+  .lvl-limited svg {
+    color: var(--limitedSolid);
+  }
+  .lvl-full .bar {
+    background: var(--fullSolid);
+  }
+  .lvl-full svg {
+    color: var(--fullSolid);
+  }
+  .lvl-closed .bar {
+    background: var(--closedSolid);
+  }
+  .lvl-closed svg {
+    color: var(--closedSolid);
+  }
+  .day .lbl {
+    font-size: 0.66rem;
+    color: var(--muted);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  .field {
+    display: grid;
+    gap: 0.3rem;
+  }
+  .field label {
+    font-weight: 600;
+    font-size: 0.92rem;
+  }
+  .field input {
+    min-height: var(--touch);
+    border-radius: var(--radius);
+    border: var(--input-border) solid var(--border);
+    background: var(--surface);
+    color: var(--text);
+    font-family: var(--font-mono);
+    font-size: 1rem;
+    padding: 0 0.75rem;
+    width: 100%;
+    letter-spacing: 0.04em;
+  }
+  .field input:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 1px;
+  }
+  .field.invalid input {
+    border-color: var(--fullSolid);
+  }
+  .hint {
+    font-size: 0.85rem;
+    color: var(--fullText);
+    display: flex;
+    gap: 0.35rem;
+    align-items: center;
+  }
+  .hint svg {
+    width: 15px;
+    height: 15px;
+    flex: none;
+  }
+  .hint.ok {
+    color: var(--freeText);
+  }
+  a.link {
+    color: var(--link);
+    font-weight: 600;
+  }
+
+  .specimen {
+    display: grid;
+    gap: 0.2rem;
+    border-top: 1px solid var(--border-soft);
+    padding-top: 0.8rem;
+  }
+  .specimen .s-display {
+    font-family: var(--font-display);
+    font-weight: 700;
+    font-size: 1.5rem;
+    letter-spacing: var(--display-tracking);
+    text-transform: var(--display-case);
+    line-height: 1.1;
+  }
+  .specimen .s-body {
+    font-size: 0.95rem;
+    color: var(--muted);
+  }
+
+  .contrast {
+    margin-top: 1rem;
+    overflow-x: auto;
+  }
+  .contrast table {
+    border-collapse: collapse;
+    width: 100%;
+    min-width: 520px;
+    font-size: 0.88rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .contrast th,
+  .contrast td {
+    text-align: left;
+    padding: 0.4rem 0.6rem;
+    border-bottom: 1px solid var(--page-line);
+  }
+  .contrast th {
+    font-size: 0.72rem;
+    letter-spacing: 0.07em;
+    text-transform: uppercase;
+    color: var(--page-muted);
+    font-weight: 600;
+  }
+  .contrast td.num {
+    text-align: right;
+  }
+  .pass {
+    color: var(--page-fg);
+  }
+  .sw {
+    display: inline-block;
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+    vertical-align: -1px;
+    margin-right: 0.25rem;
+    border: 1px solid var(--page-line);
+  }
+  details summary {
+    cursor: pointer;
+    color: var(--page-muted);
+    font-size: 0.92rem;
+    padding-block: 0.25rem;
+  }
+
+  .verdict {
+    margin-top: 2rem;
+    display: grid;
+    gap: 0.5rem;
+    max-width: 72ch;
+  }
+  .verdict h2 {
+    margin: 0;
+    font-size: 1.3rem;
+  }
+  .verdict p {
+    margin: 0;
+  }
+  .loading {
+    color: var(--page-muted);
+    padding-block: 2rem;
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    html {
+      scroll-behavior: smooth;
+    }
+  }
+</style>
+
+<div class="wrap">
+  <header class="page">
+    <p class="eyebrow">YardSlot · etap E0B · design system</p>
+    <h1>Trzy kierunki wizualne do wyboru</h1>
+    <p class="lede">
+      Każdy kierunek pokazany na tych samych elementach aplikacji: karta awizacji na widoku bramy,
+      tydzień z poziomami zajętości, przyciski i pole VIN z błędem walidacji. Panele po lewej i
+      prawej to motyw jasny i ciemny. Wszystkie dane są fikcyjne. Kontrast każdej pary kolorów
+      policzony według WCAG 2.2 (tekst ≥ 4,5:1, elementy interfejsu ≥ 3:1).
+    </p>
+  </header>
+  <nav class="jump" aria-label="Kierunki">
+    <a href="#sygnal">Sygnał</a>
+    <a href="#dyspozytornia">Dyspozytornia</a>
+    <a href="#brama">Brama</a>
+    <a href="#wybor">Rekomendacja</a>
+  </nav>
+  <main id="root"><p class="loading">Wczytywanie tokenów…</p></main>
+</div>
+
+<script>
+  (function () {
+    'use strict';
+
+    // Opisy kierunków (tokeny kolorów pochodzą z kierunki.tokens.json).
+    const META = {
+      sygnal: {
+        tagline: 'Oznakowanie drogowe i kamizelka odblaskowa: żółć ostrzegawcza na asfalcie.',
+        character:
+          'Mocny, przemysłowy, natychmiast czytelny na zewnątrz. Nagłówki wąskie i wersalikowe jak tablice drogowe.',
+        type: 'Barlow (interfejs), Barlow Condensed (nagłówki, godziny), JetBrains Mono (rejestracje, VIN, numery).',
+        shape: 'Promień 4 px, cele dotyku 52 px, ramka 1 px.',
+        plus: 'Najbardziej charakterystyczny i „z placu”; świetny na bramie i w słońcu.',
+        minus:
+          'Żółty działa tylko z ciemnym tekstem; w gęstych tabelach dyspozytora trzeba go dawkować.',
+        vars: {
+          radius: '4px',
+          touch: '52px',
+          'badge-radius': '3px',
+          'card-border': '1px',
+          'btn-border': '1px',
+          'input-border': '1px',
+          'display-tracking': '0.02em',
+          'display-case': 'uppercase',
+        },
+      },
+      dyspozytornia: {
+        tagline: 'Spokojne narzędzie do pracy na dużej ilości danych.',
+        character:
+          'Profesjonalny, chłodny, uporządkowany. Morski błękit, cyfry tabelaryczne, monospace dla numerów.',
+        type: 'IBM Plex Sans (interfejs i nagłówki), IBM Plex Mono (rejestracje, VIN, numery referencyjne).',
+        shape: 'Promień 8 px, cele dotyku 44 px (na bramie 56 px), ramka 1 px.',
+        plus: 'Najlepszy dla panelu dyspozytora, tabel i statystyk; bezpieczny i dojrzały.',
+        minus:
+          'Najmniej wyrazisty; przy bramie wymaga osobnego „trybu terenowego” z większymi elementami.',
+        vars: {
+          radius: '8px',
+          touch: '44px',
+          'badge-radius': '999px',
+          'card-border': '1px',
+          'btn-border': '1px',
+          'input-border': '1px',
+          'display-tracking': '-0.01em',
+          'display-case': 'none',
+        },
+      },
+      brama: {
+        tagline: 'Maksymalna czytelność w słońcu i w rękawiczkach.',
+        character:
+          'Surowy, kontrastowy, bez ozdobników. Czerń i biel z sygnałowym pomarańczem, grube obramowania.',
+        type: 'Atkinson Hyperlegible Next i Mono – kroje projektowane dla osób słabowidzących (rozróżnialne 0/O, 1/l/I).',
+        shape: 'Promień 2 px, cele dotyku 56 px, ramki 2 px.',
+        plus: 'Najwyższy kontrast i największe cele dotyku; idealny dla ochrony przy bramie.',
+        minus: 'Surowy w panelach desktopowych; mniej miejsca na gęste dane.',
+        vars: {
+          radius: '2px',
+          touch: '56px',
+          'badge-radius': '2px',
+          'card-border': '2px',
+          'btn-border': '2px',
+          'input-border': '2px',
+          'display-tracking': '0',
+          'display-case': 'none',
+        },
+      },
+    };
+
+    const ICON = {
+      free: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>',
+      limited:
+        '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 2a6 6 0 0 1 0 12z" fill="currentColor"/></svg>',
+      full: '<svg viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6.5" fill="currentColor"/></svg>',
+      closed:
+        '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M4 4l8 8M12 4l-8 8"/></svg>',
+      truck:
+        '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M2 6h11v9H2zM13 9h4l3 3v3h-7z"/><circle cx="6" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/></svg>',
+      x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>',
+      warn: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M8 2l6.5 11.5h-13z"/><path d="M8 6.5v3.2M8 11.6v.1"/></svg>',
+      ok: '<svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><path d="M3 8.5l3.2 3L13 4.5"/></svg>',
+    };
+
+    const LEVEL_LABEL = {
+      free: 'Wolne',
+      limited: 'Ograniczone',
+      full: 'Pełne',
+      closed: 'Zamknięte',
+    };
+    // Tydzień 14–20 grudnia 2026 (przykładowe obłożenie).
+    const WEEK = [
+      ['pn', 14, 'free'],
+      ['wt', 15, 'limited'],
+      ['śr', 16, 'full'],
+      ['cz', 17, 'limited'],
+      ['pt', 18, 'free'],
+      ['sb', 19, 'limited'],
+      ['nd', 20, 'closed'],
+    ];
+
+    // Ta sama formuła co scripts/check-contrast.mjs (WCAG 2.2).
+    function lum(hex) {
+      const n = hex.replace('#', '');
+      return [0, 2, 4]
+        .map((i) => parseInt(n.slice(i, i + 2), 16) / 255)
+        .map((c) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4))
+        .reduce((s, c, i) => s + c * [0.2126, 0.7152, 0.0722][i], 0);
+    }
+    function ratio(a, b) {
+      const [x, y] = [lum(a), lum(b)].sort((p, q) => q - p);
+      return (x + 0.05) / (y + 0.05);
+    }
+    const PAIRS = [
+      ['text', 'bg', 4.5, 'Tekst / tło'],
+      ['muted', 'surface', 4.5, 'Tekst pomocniczy / karta'],
+      ['onPrimary', 'primary', 4.5, 'Tekst na przycisku głównym'],
+      ['link', 'surface', 4.5, 'Link / karta'],
+      ['freeText', 'freeBg', 4.5, 'Etykieta „Wolne”'],
+      ['limitedText', 'limitedBg', 4.5, 'Etykieta „Ograniczone”'],
+      ['fullText', 'fullBg', 4.5, 'Etykieta „Pełne”'],
+      ['closedText', 'closedBg', 4.5, 'Etykieta „Zamknięte”'],
+      ['border', 'surface', 3, 'Obramowanie pola'],
+      ['focus', 'bg', 3, 'Pierścień focusu'],
+      ['limitedSolid', 'surface', 3, 'Pasek/ikona „Ograniczone”'],
+    ];
+
+    const esc = (s) =>
+      String(s).replace(
+        /[&<>"]/g,
+        (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c],
+      );
+
+    function panelStyle(dir, t, meta) {
+      const v = Object.assign(
+        {},
+        t,
+        {
+          'font-ui': `'${dir.fonts.ui}', system-ui, sans-serif`,
+          'font-display': `'${dir.fonts.display}', system-ui, sans-serif`,
+          'font-mono': `'${dir.fonts.mono}', ui-monospace, Consolas, monospace`,
+          'border-soft': t.surface2,
+        },
+        meta.vars,
+      );
+      return Object.entries(v)
+        .map(([k, val]) => `--${k}:${val}`)
+        .join(';');
+    }
+
+    function badge(level) {
+      return `<span class="badge b-${level}">${ICON[level]}${LEVEL_LABEL[level]}</span>`;
+    }
+
+    function panel(id, dir, theme) {
+      const t = dir[theme];
+      const meta = META[id];
+      const themeName = theme === 'light' ? 'Motyw jasny' : 'Motyw ciemny';
+      return `
+      <div class="panel" style="${esc(panelStyle(dir, t, meta))}" role="group" aria-label="${esc(dir.name)} – ${themeName}">
+        <div class="panel-label"><b>${themeName}</b><span class="brand">YardSlot</span></div>
+
+        <article class="gate-card" aria-label="Przykładowa awizacja na widoku bramy">
+          <div class="row between">
+            <span class="time">08:30–09:15</span>
+            <span class="badge b-free">${ICON.ok}Potwierdzona</span>
+          </div>
+          <div class="row"><span class="plate">WGM 4821K</span><span class="plate">WGM 37PN</span></div>
+          <div class="meta">Odbiór · 4 auta · Firma Przykładowa Trans · <span class="mono">YS-2026-000123</span></div>
+          <div class="actions">
+            <button class="btn btn-primary demo-focus" type="button">${ICON.truck}Wjazd na plac</button>
+            <button class="btn btn-secondary" type="button">Szczegóły</button>
+            <button class="btn btn-secondary" type="button">${ICON.x}Brak przyjazdu</button>
+          </div>
+        </article>
+
+        <div class="legend" aria-label="Legenda zajętości">${['free', 'limited', 'full', 'closed'].map(badge).join('')}</div>
+
+        <div class="week" aria-label="Tydzień 14–20 grudnia 2026">
+          ${WEEK.map(
+            ([dn, dd, lvl]) => `
+            <div class="day lvl-${lvl}" title="${dd} grudnia: ${LEVEL_LABEL[lvl]}">
+              <span class="dn">${dn}</span><span class="dd">${dd}</span>${ICON[lvl]}<span class="bar"></span>
+              <span class="lbl">${LEVEL_LABEL[lvl]}</span>
+            </div>`,
+          ).join('')}
+        </div>
+
+        <div class="field invalid">
+          <label for="vin-${id}-${theme}">VIN (odbiór – wymagany)</label>
+          <input id="vin-${id}-${theme}" value="Z9X4P2RT6LN08O517" aria-invalid="true" aria-describedby="vin-h-${id}-${theme}" spellcheck="false">
+          <span class="hint" id="vin-h-${id}-${theme}">${ICON.warn}Litera „O” jest niedozwolona w VIN (pozycja 16).</span>
+        </div>
+        <div class="row between">
+          <span class="hint ok">${ICON.ok}4 z 4 numerów VIN poprawnych</span>
+          <a class="link" href="#${id}">Dodaj do kalendarza (.ics)</a>
+        </div>
+
+        <div class="specimen">
+          <span class="s-display">Awizacja potwierdzona</span>
+          <span class="s-body">Przyjedź 08:30–09:15, pokaż kod QR ochronie przy bramie.</span>
+        </div>
+      </div>`;
+    }
+
+    function contrastTable(dir) {
+      const rows = PAIRS.map(([fg, bg, min, label]) => {
+        const cell = (theme) => {
+          const t = dir[theme];
+          const r = ratio(t[fg], t[bg]);
+          const ok = r >= min;
+          return `<td class="num"><span class="sw" style="background:${t[fg]}"></span><span class="sw" style="background:${t[bg]}"></span>${r.toFixed(2)}${ok ? '' : ' ✖'}</td>`;
+        };
+        return `<tr><td>${label}</td>${cell('light')}${cell('dark')}<td class="num">${min}:1</td></tr>`;
+      }).join('');
+      return `
+      <details class="contrast">
+        <summary>Kontrast WCAG – wybrane pary (pełna lista: <code>node scripts/check-contrast.mjs --md</code>)</summary>
+        <table><thead><tr><th>Para</th><th>Jasny</th><th>Ciemny</th><th>Próg</th></tr></thead><tbody>${rows}</tbody></table>
+      </details>`;
+    }
+
+    function section(id, dir) {
+      const m = META[id];
+      return `
+      <section class="direction" id="${id}" aria-labelledby="h-${id}">
+        <div class="dir-head">
+          <h2 id="h-${id}">${esc(dir.name)}</h2>
+          <p class="tagline">${esc(m.tagline)}</p>
+          <dl class="facts">
+            <div><dt>Charakter</dt><dd>${esc(m.character)}</dd></div>
+            <div><dt>Typografia</dt><dd>${esc(m.type)}</dd></div>
+            <div><dt>Kształt</dt><dd>${esc(m.shape)}</dd></div>
+            <div><dt>Mocna strona</dt><dd>${esc(m.plus)}</dd></div>
+            <div><dt>Ryzyko</dt><dd>${esc(m.minus)}</dd></div>
+          </dl>
+        </div>
+        <div class="themes">${panel(id, dir, 'light')}${panel(id, dir, 'dark')}</div>
+        ${contrastTable(dir)}
+      </section>`;
+    }
+
+    function render(data) {
+      const order = ['sygnal', 'dyspozytornia', 'brama'];
+      const root = document.getElementById('root');
+      root.innerHTML =
+        order.map((id) => section(id, data.directions[id])).join('') +
+        `
+      <section class="verdict" id="wybor" aria-labelledby="h-wybor">
+        <h2 id="h-wybor">Rekomendacja</h2>
+        <p><strong>Sygnał</strong> jako główny kierunek: najlepiej oddaje świat placu i lawet, jest czytelny w słońcu i daje aplikacji rozpoznawalny charakter. W panelu dyspozytora żółty pojawia się tylko w akcjach głównych, a tabele zostają neutralne.</p>
+        <p>Możliwe połączenia: paleta Sygnału z krojem Atkinson Hyperlegible z kierunku Brama (jeszcze lepsza czytelność cyfr i numerów VIN) albo Dyspozytornia z „trybem terenowym” dla widoku bramy.</p>
+      </section>`;
+      if (location.hash) {
+        const el = document.getElementById(location.hash.slice(1));
+        if (el) el.scrollIntoView();
+      }
+    }
+
+    fetch('kierunki.tokens.json')
+      .then((r) => {
+        if (!r.ok) throw new Error('HTTP ' + r.status);
+        return r.json();
+      })
+      .then(render)
+      .catch((e) => {
+        document.getElementById('root').innerHTML =
+          '<p class="loading">Nie udało się wczytać pliku kierunki.tokens.json (' +
+          esc(e.message) +
+          '). Otwórz stronę przez serwer HTTP, nie bezpośrednio z dysku.</p>';
+      });
+  })();
+</script>
