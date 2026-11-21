@@ -1,7 +1,8 @@
 # Kierunki wizualne – propozycje (E0B)
 
-> Do wyboru przez Mateusza przed budową widoków (E2). Po wyborze: tokeny trafią do
-> `apps/web/src/styles/_tokens.scss`, a strona `/dev/ui` pokaże design system w wybranym kierunku.
+> **Decyzja (21.11.2026): wybrany kierunek „Sygnał”** (sekcja 1). Na starcie E2 tokeny trafią do
+> `apps/web/src/styles/_tokens.scss`, a strona `/dev/ui` pokaże design system w tym kierunku.
+> Pozostałe kierunki zostają w dokumencie jako zapis procesu projektowego.
 
 - **Podgląd interaktywny** (jasny i ciemny motyw obok siebie, te same elementy domeny):
   [docs/design/podglad-kierunkow.html](podglad-kierunkow.html) – opublikowany jako prywatny artefakt.
