@@ -1,0 +1,183 @@
+@use 'mixins' as *;
+
+.shell {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+
+.skip {
+  position: absolute;
+  left: var(--space-2);
+  top: -100px;
+  z-index: var(--z-toast);
+  padding: var(--space-3) var(--space-4);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+  font-weight: 700;
+  border-radius: var(--radius);
+
+  &:focus {
+    top: var(--space-2);
+  }
+}
+
+.header {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky);
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  min-height: 64px;
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-surface);
+  border-bottom: 4px solid var(--color-primary);
+  box-shadow: var(--shadow-1);
+
+  @include from($bp-tablet) {
+    padding: var(--space-2) var(--space-6);
+  }
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  color: var(--color-text);
+  text-decoration: none;
+}
+
+.logo {
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: var(--radius);
+  background: var(--color-primary);
+  color: var(--color-on-primary);
+}
+
+.brandName {
+  @include display-text(var(--text-xl));
+}
+
+.desktopNav {
+  display: none;
+  gap: var(--space-1);
+
+  @include from($bp-desktop) {
+    display: flex;
+  }
+}
+
+.navLink {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-3);
+  border-radius: var(--radius);
+  color: var(--color-text);
+  font-weight: 600;
+  text-decoration: none;
+
+  &:hover {
+    background: var(--color-surface2);
+  }
+}
+
+// Aktywna pozycja: pasek w kolorze sygnałowym + pogrubienie (nie tylko kolor).
+.active {
+  background: var(--color-surface2);
+  box-shadow: inset 0 -3px 0 var(--color-primary);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  margin-left: auto;
+}
+
+.account {
+  display: none;
+  align-items: center;
+  gap: var(--space-1);
+
+  @include from($bp-tablet) {
+    display: flex;
+  }
+}
+
+.user {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--touch-min);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius);
+  color: var(--color-text);
+  text-decoration: none;
+  line-height: 1.2;
+
+  &:hover {
+    background: var(--color-surface2);
+  }
+
+  > span {
+    display: grid;
+  }
+}
+
+.userName {
+  font-weight: 600;
+}
+
+.userRole {
+  color: var(--color-muted);
+  font-size: var(--text-sm);
+}
+
+.loginLink {
+  @extend .navLink;
+
+  display: none;
+
+  @include from($bp-tablet) {
+    display: flex;
+  }
+}
+
+.menuButton {
+  @include from($bp-desktop) {
+    display: none;
+  }
+}
+
+.mobileNav {
+  display: grid;
+  gap: var(--space-1);
+
+  .navLink {
+    min-height: var(--touch);
+    font-size: var(--text-lg);
+  }
+}
+
+.main {
+  flex: 1;
+  width: 100%;
+  max-width: var(--content-max);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-12);
+
+  &:focus {
+    outline: none;
+  }
+
+  @include from($bp-tablet) {
+    padding: var(--space-6) var(--space-6) var(--space-16);
+  }
+}

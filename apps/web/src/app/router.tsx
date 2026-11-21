@@ -1,0 +1,124 @@
+import { createBrowserRouter, type RouteObject } from 'react-router';
+import { AppShell } from './AppShell';
+import { RequireRole } from './RequireRole';
+import { Spinner } from '../components/ui/Spinner';
+import { NotFoundPage, RouteErrorPage } from './StatusPages';
+
+/**
+ * Trasy aplikacji. Widoki ładowane leniwie (osobne fragmenty paczki) – strona publiczna nie pobiera
+ * kodu panelu dyspozytora. Adresy po polsku (widoczne dla użytkownika), kod po angielsku.
+ */
+const devUiEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEV_UI === 'true';
+
+export const routes: RouteObject[] = [
+  {
+    element: <AppShell />,
+    errorElement: <RouteErrorPage />,
+    // Pierwsze wejście na leniwie ładowaną trasę – spinner zamiast pustej strony.
+    hydrateFallbackElement: <Spinner label />,
+    children: [
+      {
+        index: true,
+        lazy: async () => ({
+          Component: (await import('../features/public/PublicCalendarPage')).PublicCalendarPage,
+        }),
+      },
+      {
+        path: 'rezerwacja',
+        lazy: async () => ({
+          Component: (await import('../features/booking/BookingPage')).BookingPage,
+        }),
+      },
+      {
+        path: 'potwierdzenie',
+        lazy: async () => ({
+          Component: (await import('../features/booking/ConfirmationPage')).ConfirmationPage,
+        }),
+      },
+      {
+        path: 'logowanie',
+        lazy: async () => ({ Component: (await import('../features/auth/LoginPage')).LoginPage }),
+      },
+      {
+        path: 'konto/haslo',
+        lazy: async () => {
+          const { ChangePasswordPage } = await import('../features/auth/ChangePasswordPage');
+          return {
+            Component: () => (
+              <RequireRole>
+                <ChangePasswordPage />
+              </RequireRole>
+            ),
+          };
+        },
+      },
+      {
+        path: 'przewoznik',
+        lazy: async () => {
+          const { CarrierPanelPage } = await import('../features/carrier/CarrierPanelPage');
+          return {
+            Component: () => (
+              <RequireRole roles={['CARRIER']}>
+                <CarrierPanelPage />
+              </RequireRole>
+            ),
+          };
+        },
+      },
+      {
+        path: 'panel',
+        lazy: async () => {
+          const { PanelLayout } = await import('../features/dispatcher/PanelLayout');
+          return {
+            Component: () => (
+              <RequireRole roles={['DISPATCHER', 'GATE']}>
+                <PanelLayout />
+              </RequireRole>
+            ),
+          };
+        },
+        children: [
+          {
+            index: true,
+            lazy: async () => ({
+              Component: (await import('../features/dispatcher/DispatcherCalendarPage'))
+                .DispatcherCalendarPage,
+            }),
+          },
+          {
+            path: 'weryfikacja',
+            lazy: async () => {
+              const { QueuePage } = await import('../features/dispatcher/QueuePage');
+              return {
+                Component: () => (
+                  <RequireRole roles={['DISPATCHER']}>
+                    <QueuePage />
+                  </RequireRole>
+                ),
+              };
+            },
+          },
+          {
+            path: 'awizacje',
+            lazy: async () => ({
+              Component: (await import('../features/dispatcher/AppointmentsPage')).AppointmentsPage,
+            }),
+          },
+        ],
+      },
+      { path: '*', element: <NotFoundPage /> },
+    ],
+  },
+  ...(devUiEnabled
+    ? [
+        {
+          path: '/dev/ui',
+          lazy: async () => ({ Component: (await import('../dev-ui/DevUiPage')).DevUiPage }),
+        },
+      ]
+    : []),
+];
+
+export function createAppRouter() {
+  return createBrowserRouter(routes);
+}

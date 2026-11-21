@@ -30,6 +30,9 @@ export const ICON_NAMES = [
   'search',
   'filter',
   'copy',
+  'printer',
+  'eye',
+  'eyeOff',
   'refresh',
   // Nawigacja
   'chevronLeft',

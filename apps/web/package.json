@@ -14,15 +14,23 @@
     "test:cov": "vitest run --coverage"
   },
   "dependencies": {
+    "@date-fns/tz": "1.5.0",
     "@fontsource/barlow": "5.3.0",
     "@fontsource/barlow-condensed": "5.3.0",
     "@fontsource/jetbrains-mono": "5.3.0",
     "@fullcalendar/react": "7.1.5",
+    "@hookform/resolvers": "7.0.8",
+    "@tanstack/react-query": "5.108.2",
     "@yardslot/shared": "workspace:*",
+    "date-fns": "4.4.0",
     "lucide-react": "1.77.0",
+    "qrcode": "1.5.4",
     "react": "19.3.1",
     "react-dom": "19.3.1",
-    "temporal-polyfill": "1.0.8"
+    "react-hook-form": "7.92.0",
+    "react-router": "8.5.2",
+    "temporal-polyfill": "1.0.8",
+    "zod": "catalog:"
   },
   "devDependencies": {
     "@testing-library/dom": "10.4.2",
@@ -30,11 +38,13 @@
     "@testing-library/react": "16.3.3",
     "@testing-library/user-event": "14.6.13",
     "@types/node": "catalog:",
+    "@types/qrcode": "1.5.6",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",
     "@vitejs/plugin-react": "6.3.0",
     "@vitest/coverage-v8": "catalog:",
     "jsdom": "31.0.1",
+    "msw": "3.0.7",
     "sass": "1.108.2",
     "typescript": "catalog:",
     "vite": "catalog:",

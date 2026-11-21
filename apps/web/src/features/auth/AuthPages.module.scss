@@ -1,0 +1,23 @@
+@use 'mixins' as *;
+
+.narrow {
+  max-width: 480px;
+  margin: 0 auto;
+  display: grid;
+  gap: var(--space-4);
+}
+
+.form {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.passwordRow {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.hint {
+  color: var(--color-muted);
+  text-align: center;
+}

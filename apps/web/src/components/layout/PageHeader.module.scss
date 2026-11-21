@@ -1,0 +1,30 @@
+@use 'mixins' as *;
+
+.header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: var(--space-3) var(--space-6);
+  margin-bottom: var(--space-5);
+}
+
+.text {
+  display: grid;
+  gap: var(--space-2);
+  max-width: 72ch;
+}
+
+.title {
+  @include display-text(clamp(var(--text-2xl), 5vw, var(--text-3xl)));
+}
+
+.description {
+  color: var(--color-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
