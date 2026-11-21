@@ -1,6 +1,7 @@
 export * from './enums/index.js';
 export * from './nip/nip.js';
 export * from './schemas/appointment.js';
+export * from './schemas/audit.js';
 export * from './schemas/auth.js';
 export * from './schemas/availability.js';
 export * from './schemas/carrier.js';

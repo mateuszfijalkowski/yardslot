@@ -2,23 +2,28 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   ApiConflictResponse,
   ApiCookieAuth,
   ApiForbiddenResponse,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiSecurity,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import type { Response } from 'express';
 import { ZodResponse } from 'nestjs-zod';
 import type { AuthUser, RequestMeta } from '../auth/auth.types.js';
 import { CurrentUser, ReqMeta, Roles } from '../auth/decorators.js';
@@ -89,6 +94,29 @@ export class AppointmentsController {
   })
   calendar(@Query() query: AppointmentCalendarQueryDto) {
     return this.appointments.calendar(query);
+  }
+
+  @Get('export.csv')
+  @Roles('DISPATCHER')
+  @Header('Content-Type', 'text/csv; charset=utf-8')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({
+    summary: 'Eksport CSV (filtry jak w liście)',
+    description:
+      'Separator `;`, BOM UTF-8 (Excel PL), maks. 10 000 wierszy. Komórki zaczynające się od ' +
+      "`= + - @` dostają prefiks `'` (ochrona przed wstrzykiwaniem formuł). Eksport trafia do audytu.",
+  })
+  @ApiProduces('text/csv')
+  @ApiOkResponse({ description: 'Plik CSV' })
+  async exportCsv(
+    @Query() query: AppointmentListQueryDto,
+    @CurrentUser() user: AuthUser,
+    @ReqMeta() meta: RequestMeta,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const stamp = new Date().toISOString().slice(0, 10);
+    res.setHeader('Content-Disposition', `attachment; filename="awizacje-${stamp}.csv"`);
+    return this.appointments.exportCsv(query, user, meta);
   }
 
   @Get(':id')

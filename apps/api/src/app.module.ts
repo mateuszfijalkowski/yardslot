@@ -15,6 +15,7 @@ import { AvailabilityModule } from './modules/availability/availability.module.j
 import { CsrfGuard, JwtAuthGuard, RolesGuard } from './modules/auth/guards.js';
 import { DomainEventsModule } from './modules/events/domain-events.js';
 import { HealthModule } from './modules/health/health.module.js';
+import { LiveModule } from './modules/live/live.module.js';
 import { MaintenanceModule } from './modules/maintenance/maintenance.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { PrismaModule } from './modules/prisma/prisma.module.js';
@@ -54,6 +55,7 @@ import { YardsModule } from './modules/yards/yards.module.js';
     NotificationsModule,
     UsersModule,
     MaintenanceModule,
+    LiveModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: AppZodValidationPipe },

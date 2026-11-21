@@ -36,6 +36,13 @@ export interface AppointmentChangedEvent {
   previousStartAt?: string;
 }
 
+/** Zmiana konfiguracji placu wpływająca na dostępność (blokada, godziny, reguły). */
+export interface AvailabilityChangedEvent {
+  yardId: string;
+  /** Dni (yyyy-MM-dd) albo `null` = mogła się zmienić dostępność wszystkich dni. */
+  dates: string[] | null;
+}
+
 /**
  * Szyna zdarzeń w procesie (rxjs Subject). Rozdziela logikę awizacji od skutków ubocznych:
  * powiadomień, przypomnień i odświeżania na żywo. Błąd odbiorcy nie wpływa na żądanie.
@@ -44,9 +51,22 @@ export interface AppointmentChangedEvent {
 export class DomainEvents {
   private readonly logger = new Logger(DomainEvents.name);
   private readonly appointments = new Subject<AppointmentChangedEvent>();
+  private readonly availability = new Subject<AvailabilityChangedEvent>();
 
   get appointmentChanges(): Observable<AppointmentChangedEvent> {
     return this.appointments.asObservable();
+  }
+
+  get availabilityChanges(): Observable<AvailabilityChangedEvent> {
+    return this.availability.asObservable();
+  }
+
+  publishAvailability(event: AvailabilityChangedEvent): void {
+    try {
+      this.availability.next(event);
+    } catch (error) {
+      this.logger.error(`Błąd odbiorcy zmiany dostępności: ${String(error)}`);
+    }
   }
 
   publish(event: AppointmentChangedEvent): void {

@@ -13,6 +13,8 @@ import { AppException, ErrorCode, notFound } from '../../common/http/app-excepti
 import type { Prisma } from '../../generated/prisma/client.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser, RequestMeta } from '../auth/auth.types.js';
+import { eachLocalDate, localDateOf } from '../availability/domain/local-time.js';
+import { DomainEvents } from '../events/domain-events.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { toYardRules, type YardWithHours } from './yard.mapper.js';
 
@@ -22,6 +24,7 @@ export class YardsService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly audit: AuditService,
+    private readonly events: DomainEvents,
   ) {}
 
   list(): Promise<YardWithHours[]> {
@@ -59,7 +62,7 @@ export class YardsService {
     actor: AuthUser,
     meta: RequestMeta,
   ): Promise<YardWithHours> {
-    return this.prisma.$transaction(async (tx) => {
+    const yard = await this.prisma.$transaction(async (tx) => {
       const current = await this.get(id, tx);
       const before = toYardRules(current);
       // Reguły po scaleniu sprawdzamy w całości (zależności między polami, np. no-show ≥ tolerancja).
@@ -107,6 +110,9 @@ export class YardsService {
       );
       return this.get(id, tx);
     });
+    // Reguły (limity, czasy obsługi, horyzont) zmieniają dostępność wszystkich dni.
+    this.events.publishAvailability({ yardId: id, dates: null });
+    return yard;
   }
 
   async replaceOperatingHours(
@@ -115,7 +121,7 @@ export class YardsService {
     actor: AuthUser,
     meta: RequestMeta,
   ): Promise<YardWithHours> {
-    return this.prisma.$transaction(async (tx) => {
+    const yard = await this.prisma.$transaction(async (tx) => {
       await this.get(id, tx);
       for (const day of dto.days) {
         const data = {
@@ -142,6 +148,8 @@ export class YardsService {
       );
       return this.get(id, tx);
     });
+    this.events.publishAvailability({ yardId: id, dates: null });
+    return yard;
   }
 
   async listClosures(yardId: string, query: ClosureListQuery) {
@@ -199,8 +207,8 @@ export class YardsService {
   }
 
   async createClosure(yardId: string, dto: ClosureRequest, actor: AuthUser, meta: RequestMeta) {
-    return this.prisma.$transaction(async (tx) => {
-      await this.get(yardId, tx);
+    const { closure, timezone } = await this.prisma.$transaction(async (tx) => {
+      const yard = await this.get(yardId, tx);
       const closure = await tx.closure.create({
         data: {
           yardId,
@@ -221,12 +229,29 @@ export class YardsService {
         },
         tx,
       );
-      return closure;
+      return { closure, timezone: yard.timezone };
     });
+    this.publishClosureDays(yardId, closure, timezone);
+    return closure;
+  }
+
+  /** Dni (w strefie placu) objęte blokadą – do odświeżenia dostępności na żywo. */
+  private publishClosureDays(
+    yardId: string,
+    closure: { startsAt: Date; endsAt: Date },
+    timezone: string,
+  ): void {
+    const last = new Date(closure.endsAt.getTime() - 1);
+    const dates = eachLocalDate(
+      localDateOf(closure.startsAt, timezone),
+      localDateOf(last, timezone),
+    ).slice(0, 62);
+    this.events.publishAvailability({ yardId, dates });
   }
 
   async deleteClosure(yardId: string, closureId: string, actor: AuthUser, meta: RequestMeta) {
-    await this.prisma.$transaction(async (tx) => {
+    const { closure, timezone } = await this.prisma.$transaction(async (tx) => {
+      const yard = await this.get(yardId, tx);
       const closure = await tx.closure.findFirst({ where: { id: closureId, yardId } });
       if (!closure) throw notFound('Nie znaleziono blokady.');
       await tx.closure.delete({ where: { id: closureId } });
@@ -246,7 +271,9 @@ export class YardsService {
         },
         tx,
       );
+      return { closure, timezone: yard.timezone };
     });
+    this.publishClosureDays(yardId, closure, timezone);
   }
 }
 

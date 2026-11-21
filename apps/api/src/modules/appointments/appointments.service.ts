@@ -17,6 +17,8 @@ import {
 } from '@yardslot/shared';
 import { ClockService } from '../../common/clock/clock.js';
 import { AppException, ErrorCode, notFound } from '../../common/http/app-exception.js';
+import { toCsv } from '../../common/csv/csv.js';
+import { formatLocal } from '../../common/format/pl-format.js';
 import { formatReferenceNumber, generateCheckInCode } from '../../common/security/tokens.js';
 import { Prisma } from '../../generated/prisma/client.js';
 import { AuditService } from '../audit/audit.service.js';
@@ -437,21 +439,7 @@ export class AppointmentsService {
   }
 
   async list(query: AppointmentListQuery) {
-    const where: Prisma.AppointmentWhereInput = {
-      ...(query.status?.length && { status: { in: query.status } }),
-      ...(query.type && { type: query.type }),
-      ...(query.carrierCompanyId && { carrierCompanyId: query.carrierCompanyId }),
-    };
-    if (query.from || query.to) {
-      // Zakres dni w strefie placu domyślnego (UI obsługuje na start jeden plac).
-      const { timezone } = await this.yards.resolvePublic();
-      where.startAt = {
-        ...(query.from && { gte: localDayBounds(query.from, timezone).start }),
-        ...(query.to && { lt: localDayBounds(query.to, timezone).end }),
-      };
-    }
-    if (query.q) where.OR = searchConditions(query.q);
-
+    const where = await this.listWhere(query);
     const orderBy: Prisma.AppointmentOrderByWithRelationInput[] = [
       { [query.sort]: query.order },
       { id: 'asc' }, // stabilna kolejność przy równych wartościach (paginacja)
@@ -467,6 +455,72 @@ export class AppointmentsService {
       }),
     ]);
     return { items, total, page: query.page, pageSize: query.pageSize };
+  }
+
+  /** Eksport CSV z tymi samymi filtrami co lista (bez paginacji, maks. 10 000 wierszy). */
+  async exportCsv(query: AppointmentListQuery, actor: AuthUser, meta: RequestMeta) {
+    const where = await this.listWhere(query);
+    const { timezone } = await this.yards.resolvePublic();
+    const rows = await this.prisma.appointment.findMany({
+      where,
+      orderBy: [{ [query.sort]: query.order }, { id: 'asc' }],
+      take: EXPORT_LIMIT,
+      include: { carrierCompany: COMPANY_SELECT },
+    });
+    await this.audit.log({
+      action: 'appointment.exported',
+      entityType: 'Appointment',
+      actorUserId: actor.id,
+      ip: meta.ip,
+      metadata: {
+        count: rows.length,
+        filters: Object.keys(query).filter(
+          (k) => !['page', 'pageSize', 'sort', 'order'].includes(k),
+        ),
+      },
+    });
+    const when = (d: Date | null) => (d ? formatLocal(d, timezone, 'yyyy-MM-dd HH:mm') : '');
+    return toCsv(
+      CSV_HEADER,
+      rows.map((a) => [
+        a.referenceNumber,
+        STATUS_LABEL[a.status],
+        a.type === 'DELIVERY' ? 'Dostawa' : 'Odbiór',
+        when(a.startAt),
+        when(a.endAt),
+        a.vehicleCount,
+        a.truckPlate,
+        a.trailerPlate,
+        a.documentNumber,
+        a.vins.join(' '),
+        a.carrierCompany?.name ?? a.companyName,
+        a.contactName,
+        a.contactEmail,
+        a.driverName,
+        a.driverPhone,
+        a.arrivedLate ? 'tak' : '',
+        when(a.checkedInAt),
+        when(a.completedAt),
+      ]),
+    );
+  }
+
+  private async listWhere(query: AppointmentListQuery): Promise<Prisma.AppointmentWhereInput> {
+    const where: Prisma.AppointmentWhereInput = {
+      ...(query.status?.length && { status: { in: query.status } }),
+      ...(query.type && { type: query.type }),
+      ...(query.carrierCompanyId && { carrierCompanyId: query.carrierCompanyId }),
+    };
+    if (query.from || query.to) {
+      // Zakres dni w strefie placu domyślnego (UI obsługuje na start jeden plac).
+      const { timezone } = await this.yards.resolvePublic();
+      where.startAt = {
+        ...(query.from && { gte: localDayBounds(query.from, timezone).start }),
+        ...(query.to && { lt: localDayBounds(query.to, timezone).end }),
+      };
+    }
+    if (query.q) where.OR = searchConditions(query.q);
+    return where;
   }
 
   async get(id: string, client: Prisma.TransactionClient = this.prisma) {
@@ -781,6 +835,39 @@ export class AppointmentsService {
     });
   }
 }
+
+const EXPORT_LIMIT = 10_000;
+
+const CSV_HEADER = [
+  'Numer',
+  'Status',
+  'Typ',
+  'Start',
+  'Koniec',
+  'Liczba aut',
+  'Laweta',
+  'Naczepa',
+  'Dokument',
+  'VIN-y',
+  'Firma',
+  'Kontakt',
+  'E-mail',
+  'Kierowca',
+  'Telefon kierowcy',
+  'Spóźnienie',
+  'Wjazd',
+  'Wyjazd',
+] as const;
+
+const STATUS_LABEL: Record<AppointmentStatus, string> = {
+  PENDING_VERIFICATION: 'Do weryfikacji',
+  CONFIRMED: 'Potwierdzona',
+  REJECTED: 'Odrzucona',
+  CANCELLED: 'Anulowana',
+  CHECKED_IN: 'Na placu',
+  COMPLETED: 'Zakończona',
+  NO_SHOW: 'Nie przyjechał',
+};
 
 /** Do kiedy przewoźnik/gość może sam przełożyć lub anulować awizację. */
 export function changeCutoff(startAt: Date, yard: { cancellationCutoffHours: number }): Date {
