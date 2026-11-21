@@ -28,6 +28,8 @@
 }
 
 html {
+  // Miejsce na pasek przewijania zawsze zarezerwowane – strona z paskiem i bez niego ma tę samą szerokość.
+  scrollbar-gutter: stable;
   -webkit-text-size-adjust: 100%;
   text-size-adjust: 100%;
 }

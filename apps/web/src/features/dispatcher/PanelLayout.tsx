@@ -19,7 +19,7 @@ export function PanelLayout() {
   const tabs = navItemsFor(user).filter((item) => item.to.startsWith('/panel'));
 
   return (
-    <div className={styles.panel}>
+    <div className={styles.panel} data-wide="">
       <nav className={styles.tabs} aria-label={pl.nav.staffNav}>
         {tabs.map((tab) => (
           <NavLink

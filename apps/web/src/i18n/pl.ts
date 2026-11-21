@@ -61,6 +61,13 @@ export const pl = {
     full: 'Brak wolnych terminów dla tej liczby aut',
     closed: 'Plac nieczynny lub poza zakresem rezerwacji',
   } satisfies Record<OccupancyLevel, string>,
+  /** Krótkie opisy do jednowierszowej legendy pod kalendarzem (pełne – w podpowiedzi). */
+  occupancyHintShort: {
+    free: 'dużo miejsc',
+    limited: 'ponad 70% zajęte',
+    full: 'brak miejsc dla tej liczby aut',
+    closed: 'nieczynne lub poza zakresem',
+  } satisfies Record<OccupancyLevel, string>,
   format: {
     vehicles: (n: number) => `${n} ${plural(n, ['auto', 'auta', 'aut'])}`,
   },

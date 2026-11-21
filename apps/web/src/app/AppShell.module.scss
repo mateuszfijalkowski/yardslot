@@ -184,7 +184,16 @@
     padding: var(--space-6) var(--space-6) var(--space-16);
   }
 
-  // Widoki „na jeden ekran” (kalendarze) – mniejsze marginesy, bez przewijania strony.
+  // Widoki szerokie (cały panel personelu, kalendarz dostępności): pełna szerokość i te same
+  // marginesy na każdej zakładce – przełączanie zakładek nie przesuwa treści w bok.
+  &:has([data-wide]) {
+    @include from($bp-tablet) {
+      max-width: none;
+      padding: var(--space-5) var(--space-6) var(--space-8);
+    }
+  }
+
+  // Widoki „na jeden ekran” (kalendarze) – bez przewijania strony.
   &:has([data-fit-screen]) {
     @include from($bp-tablet) {
       max-width: none;

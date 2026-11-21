@@ -12,11 +12,12 @@ import {
 import { OccupancyBadge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
 import { SegmentedControl } from '../../components/ui/Choice';
+import { cx } from '../../components/ui/cx';
 import { Alert, Skeleton } from '../../components/ui/Feedback';
-import { PHONE_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import { pl } from '../../i18n/pl';
 import { addLocalDays, formatDateLong, formatTime, localDate, todayLocal } from '../../lib/time';
 import { mergeSlotsIntoRanges } from './availability-ranges';
+import { groupOperatingHours } from './operating-hours';
 import styles from './PublicCalendarPage.module.scss';
 import { SlotList } from './SlotList';
 import { VehicleCountStepper } from './VehicleCountStepper';
@@ -48,13 +49,13 @@ function eachDay(from: string, to: string): string[] {
 }
 
 /**
- * Strona główna: publiczny kalendarz dostępności (bez danych osobowych innych rezerwacji),
+ * Strona główna: publiczny kalendarz dostępności (bez danych osobowych innych rezerwacji);
+ * domyślnie miesiąc (także na telefonie – dzień → lista godzin pod kalendarzem),
  * na tablecie i desktopie mieszczący się na jednym ekranie. Widoki: miesiąc (poziomy zajętości dni),
  * tydzień i dzień (pasma wolnego czasu) – obok lista godzin startu prowadząca do rezerwacji.
  */
 export function PublicCalendarPage() {
   const navigate = useNavigate();
-  const isPhone = useMediaQuery(PHONE_QUERY);
   const [params, setParams] = useSearchParams();
   const yard = usePublicYard();
 
@@ -63,7 +64,7 @@ export function PublicCalendarPage() {
   const vehicleCount = Math.min(Math.max(Number(params.get('auta')) || 1, 1), maxVehicles);
   const selectedDate = params.get('dzien');
 
-  const [view, setView] = useState<CalendarView>(isPhone ? 'day' : 'month');
+  const [view, setView] = useState<CalendarView>('month');
   const [range, setRange] = useState<CalendarRange | null>(null);
   /** Pasmo kliknięte w widoku dnia/tygodnia – lista godzin pokazuje wtedy tylko jego starty. */
   const [band, setBand] = useState<{ from: string; to: string } | null>(null);
@@ -180,35 +181,48 @@ export function PublicCalendarPage() {
 
       <div className={styles.layout}>
         <div className={styles.calendarCol}>
-          {yard.data && !upcoming.isPending ? (
-            <YardCalendar
-              label={pl.nav.home}
-              fillHeight={!isPhone}
-              initialDate={selectedDate ?? firstFreeDay ?? todayKey}
-              view={view}
-              onViewChange={setView}
-              views={['day', 'week', 'month']}
-              items={items}
-              dayLevels={monthActive ? dayLevels : undefined}
-              selectedDate={selectedDate}
-              onDateClick={(date) => {
-                setBand(null);
-                update({ dzien: date });
-              }}
-              onItemClick={pickBand}
-              onRangeChange={handleRange}
-              businessHours={toBusinessHours(yard.data)}
-              slotMinTime={hoursBounds(yard.data).min}
-              slotMaxTime={hoursBounds(yard.data).max}
-              timeZone={yard.data.timezone}
-            />
-          ) : (
-            <Skeleton height="100%" />
-          )}
+          <div className={styles.calendarBox}>
+            {yard.data && !upcoming.isPending ? (
+              <YardCalendar
+                label={pl.nav.home}
+                fillHeight
+                initialDate={selectedDate ?? firstFreeDay ?? todayKey}
+                view={view}
+                onViewChange={setView}
+                views={['day', 'week', 'month']}
+                items={items}
+                dayLevels={monthActive ? dayLevels : undefined}
+                selectedDate={selectedDate}
+                onDateClick={(date) => {
+                  setBand(null);
+                  update({ dzien: date });
+                }}
+                onItemClick={pickBand}
+                onRangeChange={handleRange}
+                businessHours={toBusinessHours(yard.data)}
+                slotMinTime={hoursBounds(yard.data).min}
+                slotMaxTime={hoursBounds(yard.data).max}
+                timeZone={yard.data.timezone}
+              />
+            ) : (
+              <Skeleton height="100%" />
+            )}
+          </div>
+          <ul className={styles.legend} aria-label={t.legend}>
+            {Object.values(OccupancyLevel).map((level) => (
+              <li key={level} title={pl.occupancyHint[level]}>
+                <OccupancyBadge level={level} />
+                <span className={styles.legendHint}>{pl.occupancyHintShort[level]}</span>
+              </li>
+            ))}
+          </ul>
         </div>
 
         <aside className={styles.side} aria-label={t.freeSlots}>
-          <section className={styles.panel} aria-labelledby="free-slots-title">
+          <section
+            className={cx(styles.panel, styles.slotsPanel)}
+            aria-labelledby="free-slots-title"
+          >
             <h2 id="free-slots-title" className={styles.panelTitle}>
               {t.freeSlots}
             </h2>
@@ -223,25 +237,13 @@ export function PublicCalendarPage() {
                     </Button>
                   </div>
                 )}
-                <SlotList query={selectedSlots} timezone={tz} onPick={book} band={band} />
+                <div className={styles.slotScroll}>
+                  <SlotList query={selectedSlots} timezone={tz} onPick={book} band={band} />
+                </div>
               </>
             ) : (
               <p className={styles.muted}>{t.pickDay}</p>
             )}
-          </section>
-
-          <section className={styles.panel} aria-labelledby="legend-title">
-            <h2 id="legend-title" className={styles.panelTitle}>
-              {t.legend}
-            </h2>
-            <ul className={styles.legend}>
-              {Object.values(OccupancyLevel).map((level) => (
-                <li key={level}>
-                  <OccupancyBadge level={level} />
-                  <span className={styles.muted}>{pl.occupancyHint[level]}</span>
-                </li>
-              ))}
-            </ul>
           </section>
 
           {yard.data && (
@@ -251,10 +253,13 @@ export function PublicCalendarPage() {
               </h2>
               <p className={styles.yardName}>{yard.data.name}</p>
               <dl className={styles.hours}>
-                {yard.data.operatingHours.map((d) => (
-                  <div key={d.weekday}>
-                    <dt>{t.weekdaysShort[d.weekday - 1]}</dt>
-                    <dd>{d.isClosed ? t.closedDay : `${d.opensAt}–${d.closesAt}`}</dd>
+                {groupOperatingHours(yard.data.operatingHours).map((g) => (
+                  <div key={g.fromDay}>
+                    <dt>
+                      {t.weekdaysShort[g.fromDay - 1]}
+                      {g.toDay !== g.fromDay && `–${t.weekdaysShort[g.toDay - 1]}`}
+                    </dt>
+                    <dd>{g.hours ? `${g.hours.opensAt}–${g.hours.closesAt}` : t.closedDay}</dd>
                   </div>
                 ))}
               </dl>
