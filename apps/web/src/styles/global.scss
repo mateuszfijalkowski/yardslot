@@ -1,0 +1,17 @@
+// Style globalne (reset). Tokeny i motywy jasny/ciemny dojdą w E2 – patrz docs/design/kierunki-wizualne.md.
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  color-scheme: light dark;
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  line-height: 1.5;
+}

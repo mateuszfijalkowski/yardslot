@@ -8,6 +8,8 @@ packages:
 allowBuilds:
   # Telemetria dociągana przez swagger-ui-dist – nie chcemy jej uruchamiać.
   '@scarf/scarf': false
+  # Opcjonalny watcher sass – ma gotowe binaria; skrypt tylko kompiluje ze źródeł (zbędne).
+  '@parcel/watcher': false
 
 # nestjs-zod 5.6.0 deklaruje peer @nestjs/* ^11, a projekt używa NestJS 12.
 # Zgodność zweryfikowana testami (apps/api/test/nestjs-zod-compat.e2e-spec.ts) – patrz ADR 0006.
