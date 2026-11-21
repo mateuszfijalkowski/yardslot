@@ -11,6 +11,7 @@ const TONE_ICON: Record<Tone, IconName> = {
   warning: 'warning',
   danger: 'error',
   neutral: 'info',
+  inactive: 'ban',
 };
 
 export interface AlertProps {

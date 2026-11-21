@@ -24,7 +24,7 @@
   font-size: var(--text-md);
 }
 
-@each $tone in success, warning, danger, neutral, info {
+@each $tone in success, warning, danger, neutral, info, inactive {
   .#{$tone} {
     background: var(--color-#{$tone}-bg);
     color: var(--color-#{$tone}-text);

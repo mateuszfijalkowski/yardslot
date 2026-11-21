@@ -31,6 +31,9 @@
   --color-info-bg: #dcebfb;
   --color-info-text: #0b3d78;
   --color-info-solid: #1d5fb0;
+  --color-inactive-bg: #eee5f9;
+  --color-inactive-text: #4a2479;
+  --color-inactive-solid: #7b4bc0;
 }
 
 @mixin theme-dark {
@@ -63,4 +66,7 @@
   --color-info-bg: #0e2742;
   --color-info-text: #a9cfff;
   --color-info-solid: #4c9bf0;
+  --color-inactive-bg: #2b1f40;
+  --color-inactive-text: #d9c6ff;
+  --color-inactive-solid: #a985ec;
 }

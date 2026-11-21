@@ -56,16 +56,17 @@ export function Field({
         )}
         {optional && <span className={styles.marker}>({pl.ui.optional})</span>}
       </label>
-      {hint && (
-        <p id={hintId} className={styles.hint}>
-          {hint}
-        </p>
-      )}
       <FieldContext.Provider
         value={{ id: controlId, describedBy, invalid: Boolean(error), required }}
       >
         {children}
       </FieldContext.Provider>
+      {/* Podpowiedź pod polem – w formularzach dwukolumnowych pola leżą równo w rzędach. */}
+      {hint && (
+        <p id={hintId} className={styles.hint}>
+          {hint}
+        </p>
+      )}
       {error ? (
         <p id={messageId} className={cx(styles.message, styles.error)}>
           <Icon name="error" size={16} />

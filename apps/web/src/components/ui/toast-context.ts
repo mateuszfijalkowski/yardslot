@@ -4,7 +4,7 @@ import type { Tone } from '../../domain/status-ui';
 export interface ToastOptions {
   title: string;
   description?: string;
-  tone?: Exclude<Tone, 'neutral'>;
+  tone?: Exclude<Tone, 'neutral' | 'inactive'>;
   /** Czas wyświetlania w ms; domyślnie 5 s (błędy 8 s). */
   duration?: number;
 }

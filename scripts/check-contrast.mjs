@@ -66,6 +66,8 @@ const PAIRS = [
   ['dangerText', 'dangerBg', 4.5, 'etykieta „pełne” / błąd'],
   ['neutralText', 'neutralBg', 4.5, 'etykieta „zamknięte” / neutralna'],
   ['infoText', 'infoBg', 4.5, 'etykieta informacyjna', true],
+  ['inactiveText', 'inactiveBg', 4.5, 'etykieta „anulowana”', true],
+  ['inactiveText', 'surface', 4.5, 'tekst „anulowana” / karta', true],
   ['border', 'surface', 3, 'obramowanie pola / karta'],
   ['border', 'bg', 3, 'obramowanie pola / tło'],
   ['focus', 'bg', 3, 'pierścień focusu / tło'],
@@ -75,6 +77,8 @@ const PAIRS = [
   ['dangerSolid', 'surface', 3, 'wypełnienie/ikona „pełne”'],
   ['neutralSolid', 'surface', 3, 'wypełnienie/ikona „zamknięte”'],
   ['infoSolid', 'surface', 3, 'wypełnienie/ikona informacyjna', true],
+  ['inactiveSolid', 'surface', 3, 'wypełnienie/ikona „anulowana”', true],
+  ['inactiveSolid', 'inactiveBg', 3, 'pasek zdarzenia „anulowana” / tło etykiety', true],
 ];
 
 const json = JSON.parse(readFileSync(file, 'utf8'));

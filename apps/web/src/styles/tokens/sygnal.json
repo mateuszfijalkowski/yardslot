@@ -1,5 +1,5 @@
 {
-  "$comment": "Paleta kierunku „Sygnał” (wybrany 21.11.2026). Jedyne źródło kolorów aplikacji: `pnpm tokens` generuje z niego _theme.generated.scss, `pnpm tokens:check` sprawdza aktualność pliku i kontrast WCAG 2.2 AA. Tony: success = wolne/potwierdzone, warning = ograniczone/do weryfikacji, danger = pełne/błąd, neutral = zamknięte/zakończone, info = informacja/potwierdzona.",
+  "$comment": "Paleta kierunku „Sygnał” (wybrany 21.11.2026). Jedyne źródło kolorów aplikacji: `pnpm tokens` generuje z niego _theme.generated.scss, `pnpm tokens:check` sprawdza aktualność pliku i kontrast WCAG 2.2 AA. Tony: success = wolne/potwierdzone, warning = ograniczone/do weryfikacji, danger = pełne/błąd, neutral = zamknięte/zakończone, info = informacja/potwierdzona, inactive (fiolet) = anulowana.",
   "name": "Sygnał",
   "fonts": { "ui": "Barlow", "display": "Barlow Condensed", "mono": "JetBrains Mono" },
   "light": {
@@ -30,7 +30,10 @@
     "neutralSolid": "#6B6B70",
     "infoBg": "#DCEBFB",
     "infoText": "#0B3D78",
-    "infoSolid": "#1D5FB0"
+    "infoSolid": "#1D5FB0",
+    "inactiveBg": "#EEE5F9",
+    "inactiveText": "#4A2479",
+    "inactiveSolid": "#7B4BC0"
   },
   "dark": {
     "bg": "#121314",
@@ -60,6 +63,9 @@
     "neutralSolid": "#8E8F94",
     "infoBg": "#0E2742",
     "infoText": "#A9CFFF",
-    "infoSolid": "#4C9BF0"
+    "infoSolid": "#4C9BF0",
+    "inactiveBg": "#2B1F40",
+    "inactiveText": "#D9C6FF",
+    "inactiveSolid": "#A985EC"
   }
 }

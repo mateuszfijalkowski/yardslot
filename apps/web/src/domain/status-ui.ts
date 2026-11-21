@@ -3,7 +3,7 @@ import type { IconName } from '../components/icons/names';
 import { pl } from '../i18n/pl';
 
 /** Ton semantyczny – odpowiada grupie kolorów w tokens/sygnal.json. */
-export type Tone = 'success' | 'warning' | 'danger' | 'neutral' | 'info';
+export type Tone = 'success' | 'warning' | 'danger' | 'neutral' | 'info' | 'inactive';
 
 export interface StatusPresentation {
   tone: Tone;
@@ -25,7 +25,8 @@ export const APPOINTMENT_STATUS_UI: Record<AppointmentStatus, StatusPresentation
   CHECKED_IN: { tone: 'success', icon: 'parking', label: pl.appointmentStatus.CHECKED_IN },
   COMPLETED: { tone: 'neutral', icon: 'flag', label: pl.appointmentStatus.COMPLETED },
   REJECTED: { tone: 'danger', icon: 'xCircle', label: pl.appointmentStatus.REJECTED },
-  CANCELLED: { tone: 'neutral', icon: 'ban', label: pl.appointmentStatus.CANCELLED },
+  // Własny ton (fiolet) – anulowana nie zlewa się z zakończoną (szarą); w kalendarzu dodatkowo przekreślenie.
+  CANCELLED: { tone: 'inactive', icon: 'ban', label: pl.appointmentStatus.CANCELLED },
   NO_SHOW: { tone: 'danger', icon: 'clockX', label: pl.appointmentStatus.NO_SHOW },
 };
 
