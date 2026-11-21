@@ -6,11 +6,14 @@ import { ZodSerializerInterceptor } from 'nestjs-zod';
 import { HttpExceptionFilter } from './common/http/http-exception.filter.js';
 import { AppZodValidationPipe } from './common/validation/zod-validation.pipe.js';
 import { type Env, validateEnv } from './config/env.js';
+import { ClockModule } from './common/clock/clock.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
+import { AvailabilityModule } from './modules/availability/availability.module.js';
 import { CsrfGuard, JwtAuthGuard, RolesGuard } from './modules/auth/guards.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { PrismaModule } from './modules/prisma/prisma.module.js';
+import { YardsModule } from './modules/yards/yards.module.js';
 
 @Module({
   imports: [
@@ -32,10 +35,13 @@ import { PrismaModule } from './modules/prisma/prisma.module.js';
           process.env['THROTTLE_IN_TESTS'] !== 'true',
       }),
     }),
+    ClockModule,
     PrismaModule,
     AuditModule,
     AuthModule,
     HealthModule,
+    YardsModule,
+    AvailabilityModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: AppZodValidationPipe },
