@@ -13,6 +13,7 @@ import {
   manageAppointmentResponseSchema,
   optionalReasonRequestSchema,
   reasonRequestSchema,
+  removeVehicleRequestSchema,
   updateAppointmentRequestSchema,
   uuidSchema,
 } from '@yardslot/shared';
@@ -60,3 +61,4 @@ export class ManageAppointmentResponseDto extends createZodDto(manageAppointment
 export class ManageTokenParamDto extends createZodDto(
   z.object({ token: z.string().min(1).max(100) }),
 ) {}
+export class RemoveVehicleRequestDto extends createZodDto(removeVehicleRequestSchema) {}

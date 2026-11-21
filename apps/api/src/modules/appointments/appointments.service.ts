@@ -9,6 +9,7 @@ import {
   type CarrierUpdateAppointmentRequest,
   type CreateGuestAppointment,
   type CreateNoteRequest,
+  type RemoveVehicleRequest,
   type GuestUpdateAppointmentRequest,
   normalizeVin,
   type SlotConflictDetails,
@@ -24,6 +25,7 @@ import { Prisma } from '../../generated/prisma/client.js';
 import { AuditService } from '../audit/audit.service.js';
 import type { AuthUser, RequestMeta } from '../auth/auth.types.js';
 import { AvailabilityService } from '../availability/availability.service.js';
+import { handlingMinutes } from '../availability/domain/availability-engine.js';
 import { localDateOf, localDayBounds } from '../availability/domain/local-time.js';
 import {
   type AppointmentChange,
@@ -773,6 +775,90 @@ export class AppointmentsService {
     return updated.appointment;
   }
 
+  /**
+   * Laweta nie zabrała jednego auta (backlog B1): awizacja zapisuje faktyczną liczbę aut,
+   * czas obsługi się skraca (zwalnia pojemność), w historii zdarzenie z VIN-em i powodem.
+   * Tylko potwierdzone i na placu, nie ostatnie auto (wtedy anulowanie lub „nie przyjechał”).
+   */
+  async removeVehicle(id: string, dto: RemoveVehicleRequest, actor: AuthUser, meta: RequestMeta) {
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const current = await this.get(id, tx);
+      const yard = await this.yards.get(current.yardId, tx);
+      const rule = (message: string) =>
+        new AppException(HttpStatus.CONFLICT, ErrorCode.BUSINESS_RULE_VIOLATION, message);
+      if (!REMOVABLE_STATUSES.has(current.status)) {
+        throw rule('Auto można usunąć tylko z awizacji potwierdzonej lub z lawetą na placu.');
+      }
+      if (current.vehicleCount <= 1) {
+        throw rule('To ostatnie auto w awizacji – użyj anulowania albo „nie przyjechał”.');
+      }
+      let vins = current.vins;
+      if (dto.vin) {
+        if (!vins.includes(dto.vin)) {
+          throw new AppException(
+            HttpStatus.UNPROCESSABLE_ENTITY,
+            ErrorCode.VALIDATION_FAILED,
+            'Przesłane dane są niepoprawne.',
+            [{ path: 'vin', code: 'custom', message: 'Tego VIN-u nie ma w awizacji.' }],
+          );
+        }
+        vins = vins.filter((v) => v !== dto.vin);
+      } else if (vins.length >= current.vehicleCount) {
+        // Wszystkie auta mają VIN – trzeba wskazać, którego nie zabrano.
+        throw new AppException(
+          HttpStatus.UNPROCESSABLE_ENTITY,
+          ErrorCode.VALIDATION_FAILED,
+          'Przesłane dane są niepoprawne.',
+          [{ path: 'vin', code: 'custom', message: 'Wskaż VIN auta, którego nie zabrano.' }],
+        );
+      }
+      const vehicleCount = current.vehicleCount - 1;
+      const endAt = new Date(
+        current.startAt.getTime() + handlingMinutes(yard, vehicleCount) * 60_000,
+      );
+      const result = await tx.appointment.update({
+        where: { id },
+        data: {
+          vehicleCount,
+          vins,
+          endAt,
+          events: {
+            create: {
+              actorType: 'USER',
+              actorUserId: actor.id,
+              action: 'VEHICLE_REMOVED',
+              fromStatus: current.status,
+              toStatus: current.status,
+              reason: dto.reason.trim(),
+              metadata: {
+                vin: dto.vin ?? null,
+                from: current.vehicleCount,
+                to: vehicleCount,
+              },
+            },
+          },
+        },
+        include: { carrierCompany: COMPANY_SELECT },
+      });
+      await this.audit.log(
+        {
+          action: 'appointment.vehicle_removed',
+          entityType: 'Appointment',
+          entityId: id,
+          actorUserId: actor.id,
+          ip: meta.ip,
+          metadata: { from: current.vehicleCount, to: vehicleCount },
+        },
+        tx,
+      );
+      return { result, timezone: yard.timezone };
+    });
+    this.publish('updated', updated.result, 'STAFF', {
+      dates: [localDateOf(updated.result.startAt, updated.timezone)],
+    });
+    return updated.result;
+  }
+
   /** Brama: wjazd po kodzie z QR lub wpisanym ręcznie. */
   async checkInByCode(code: string, actor: AuthUser, meta: RequestMeta) {
     const appointment = await this.prisma.appointment.findUnique({
@@ -837,6 +923,9 @@ export class AppointmentsService {
 }
 
 const EXPORT_LIMIT = 10_000;
+
+/** Z jakich statusów można usunąć auto z awizacji (backlog B1). */
+const REMOVABLE_STATUSES = new Set<AppointmentStatus>(['CONFIRMED', 'CHECKED_IN']);
 
 const CSV_HEADER = [
   'Numer',

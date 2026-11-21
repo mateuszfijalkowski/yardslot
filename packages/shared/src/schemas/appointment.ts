@@ -17,7 +17,7 @@ import {
   requiredText,
   uuidSchema,
 } from './common.js';
-import { vinListSchema } from './vin.js';
+import { vinListSchema, vinSchema } from './vin.js';
 
 export const appointmentTypeSchema = z.enum(AppointmentType);
 export const appointmentStatusSchema = z.enum(AppointmentStatus);
@@ -256,6 +256,16 @@ export const manageAppointmentResponseSchema = z.object({
   changeCutoffAt: z.iso.datetime(),
 });
 export type ManageAppointmentResponse = z.infer<typeof manageAppointmentResponseSchema>;
+
+/**
+ * `POST /appointments/:id/remove-vehicle` – laweta nie zabrała jednego auta (backlog B1).
+ * `vin` wymagany, gdy awizacja ma VIN-y wszystkich aut (np. odbiór); bez VIN-u – auto bez numeru.
+ */
+export const removeVehicleRequestSchema = z.object({
+  vin: vinSchema.optional(),
+  reason: requiredText(500, 'Powód'),
+});
+export type RemoveVehicleRequest = z.infer<typeof removeVehicleRequestSchema>;
 
 /** Odrzucenie / anulowanie przez personel – powód obowiązkowy. */
 export const reasonRequestSchema = z.object({ reason: requiredText(500, 'Powód') });

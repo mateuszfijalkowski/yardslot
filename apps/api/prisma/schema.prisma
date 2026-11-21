@@ -63,6 +63,8 @@ enum AppointmentAction {
   CHECKED_IN
   CHECKED_OUT
   MARKED_NO_SHOW
+  /// Auto usunięte z awizacji (laweta go nie zabrała) – VIN i powód w metadanych.
+  VEHICLE_REMOVED
 }
 
 // ───────────────────────────── Użytkownicy i sesje ─────────────────────────────

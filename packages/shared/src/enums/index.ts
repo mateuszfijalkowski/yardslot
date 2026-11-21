@@ -64,6 +64,7 @@ export const AppointmentAction = {
   CHECKED_IN: 'CHECKED_IN',
   CHECKED_OUT: 'CHECKED_OUT',
   MARKED_NO_SHOW: 'MARKED_NO_SHOW',
+  VEHICLE_REMOVED: 'VEHICLE_REMOVED',
 } as const;
 export type AppointmentAction = (typeof AppointmentAction)[keyof typeof AppointmentAction];
 

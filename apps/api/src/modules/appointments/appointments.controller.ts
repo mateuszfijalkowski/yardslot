@@ -42,6 +42,7 @@ import {
   GateCheckInRequestDto,
   OptionalReasonRequestDto,
   ReasonRequestDto,
+  RemoveVehicleRequestDto,
   UpdateAppointmentRequestDto,
 } from './appointments.dto.js';
 import { AppointmentsService } from './appointments.service.js';
@@ -236,6 +237,25 @@ export class AppointmentsController {
     return toAppointmentResponse(
       await this.appointments.transition(id, 'MARK_NO_SHOW', user, meta, dto.reason),
     );
+  }
+
+  @Post(':id/remove-vehicle')
+  @HttpCode(HttpStatus.OK)
+  @ApiOperation({
+    summary: 'Usunięcie auta, którego laweta nie zabrała',
+    description:
+      'Awizacja potwierdzona lub na placu, więcej niż 1 auto. `vin` – gdy wszystkie auta mają VIN. ' +
+      'Liczba aut i czas obsługi maleją; w historii zdarzenie `VEHICLE_REMOVED` z VIN-em i powodem.',
+  })
+  @ZodResponse(STATUS_CHANGED)
+  @ApiConflictResponse({ description: 'Zły status albo ostatnie auto w awizacji' })
+  async removeVehicle(
+    @Param() { id }: AppointmentIdParamDto,
+    @Body() dto: RemoveVehicleRequestDto,
+    @CurrentUser() user: AuthUser,
+    @ReqMeta() meta: RequestMeta,
+  ) {
+    return toAppointmentResponse(await this.appointments.removeVehicle(id, dto, user, meta));
   }
 
   @Get(':id/notes')
