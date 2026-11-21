@@ -50,7 +50,8 @@ export default tseslint.config(
     languageOptions: { globals: globals.node },
   },
   {
-    files: ['scripts/**/*.mjs'],
+    // Skrypty CLI (narzędzia, seed) – wypisywanie na konsolę to ich interfejs.
+    files: ['scripts/**/*.mjs', 'apps/api/prisma/**/*.ts'],
     rules: { 'no-console': 'off' },
   },
 
