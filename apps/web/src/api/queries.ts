@@ -10,6 +10,15 @@ import {
   adminUserListResponseSchema,
   adminUserResponseSchema,
   type AppointmentListQuery,
+  type AuditLogQuery,
+  auditLogListResponseSchema,
+  type CarrierAppointmentRequest,
+  carrierCompanyResponseSchema,
+  type CarrierUpdateAppointmentRequest,
+  type CreateCarrierCompanyRequest,
+  driverResponseSchema,
+  truckResponseSchema,
+  type UpdateCarrierCompanyRequest,
   appointmentCalendarResponseSchema,
   appointmentEventResponseSchema,
   appointmentListResponseSchema,
@@ -471,5 +480,150 @@ export function useGateCheckIn() {
     mutationFn: (code: string) =>
       api('/gate/check-in', { method: 'POST', body: { code }, schema: appointmentResponseSchema }),
     onSuccess: () => qc.invalidateQueries({ queryKey: keys.appointments }),
+  });
+}
+
+// ───────────────────────────── Przewoźnik (konto) ─────────────────────────────
+
+export function useCarrierCompany(enabled = true) {
+  return useQuery({
+    queryKey: ['carrier', 'company'],
+    queryFn: () => api('/carrier/company', { schema: carrierCompanyResponseSchema }),
+    enabled,
+    staleTime: 60_000,
+  });
+}
+
+export function useCarrierAppointments(query: Partial<AppointmentListQuery>) {
+  return useQuery({
+    queryKey: ['appointments', 'carrier', query],
+    queryFn: () => api('/carrier/appointments', { query, schema: appointmentListResponseSchema }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useCarrierAppointment(id: string | null) {
+  return useQuery({
+    queryKey: ['appointments', 'carrier', 'detail', id],
+    queryFn: () => api(`/carrier/appointments/${id}`, { schema: appointmentResponseSchema }),
+    enabled: id !== null,
+  });
+}
+
+function useCarrierAppointmentMutation<TVars>(
+  fn: (vars: TVars) => Promise<z.infer<typeof appointmentResponseSchema>>,
+) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: fn,
+    onSettled: async () => {
+      await qc.invalidateQueries({ queryKey: keys.appointments });
+      await qc.invalidateQueries({ queryKey: ['public'] });
+    },
+  });
+}
+
+export const useCreateCarrierAppointment = () =>
+  useCarrierAppointmentMutation((body: CarrierAppointmentRequest) =>
+    api('/carrier/appointments', { method: 'POST', body, schema: appointmentResponseSchema }),
+  );
+
+export const useUpdateCarrierAppointment = () =>
+  useCarrierAppointmentMutation(
+    ({ id, body }: { id: string; body: CarrierUpdateAppointmentRequest }) =>
+      api(`/carrier/appointments/${id}`, {
+        method: 'PATCH',
+        body,
+        schema: appointmentResponseSchema,
+      }),
+  );
+
+export const useCancelCarrierAppointment = () =>
+  useCarrierAppointmentMutation(({ id, reason }: { id: string; reason?: string }) =>
+    api(`/carrier/appointments/${id}/cancel`, {
+      method: 'POST',
+      body: reason ? { reason } : {},
+      schema: appointmentResponseSchema,
+    }),
+  );
+
+export function useCarrierDrivers(enabled = true) {
+  return useQuery({
+    queryKey: ['carrier', 'drivers'],
+    queryFn: () => api('/carrier/drivers', { schema: z.array(driverResponseSchema) }),
+    enabled,
+  });
+}
+
+export function useCarrierTrucks(enabled = true) {
+  return useQuery({
+    queryKey: ['carrier', 'trucks'],
+    queryFn: () => api('/carrier/trucks', { schema: z.array(truckResponseSchema) }),
+    enabled,
+  });
+}
+
+/** Zapis/usuwanie kierowcy lub lawety (`kind`) – po sukcesie odświeżenie listy. */
+export function useSaveFleetItem<TBody>(kind: 'drivers' | 'trucks') {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({ id, body }: { id?: string; body: TBody }) =>
+      api(`/carrier/${kind}${id ? `/${id}` : ''}`, { method: id ? 'PUT' : 'POST', body }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['carrier', kind] }),
+  });
+}
+
+export function useDeleteFleetItem(kind: 'drivers' | 'trucks') {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => api<void>(`/carrier/${kind}/${id}`, { method: 'DELETE' }),
+    onSuccess: () => qc.invalidateQueries({ queryKey: ['carrier', kind] }),
+  });
+}
+
+// ───────────────────────────── Admin: przewoźnicy, audyt ─────────────────────────────
+
+export function useAdminCarriers() {
+  return useQuery({
+    queryKey: ['admin', 'carriers'],
+    queryFn: () => api('/admin/carriers', { schema: z.array(carrierCompanyResponseSchema) }),
+  });
+}
+
+export function useSaveCarrierCompany() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: ({
+      id,
+      body,
+    }: {
+      id?: string;
+      body: CreateCarrierCompanyRequest | UpdateCarrierCompanyRequest;
+    }) =>
+      api(id ? `/admin/carriers/${id}` : '/admin/carriers', {
+        method: id ? 'PATCH' : 'POST',
+        body,
+        schema: carrierCompanyResponseSchema,
+      }),
+    onSuccess: async () => {
+      await qc.invalidateQueries({ queryKey: ['admin', 'carriers'] });
+      await qc.invalidateQueries({ queryKey: keys.carriers });
+    },
+  });
+}
+
+export function useAuditLog(query: Partial<AuditLogQuery>) {
+  return useQuery({
+    queryKey: ['admin', 'audit', query],
+    queryFn: () => api('/admin/audit-log', { query, schema: auditLogListResponseSchema }),
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function useAuditActions() {
+  return useQuery({
+    queryKey: ['admin', 'audit', 'actions'],
+    queryFn: () => api('/admin/audit-log/actions', { schema: z.array(z.string()) }),
+    staleTime: 60_000,
   });
 }

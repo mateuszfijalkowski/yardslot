@@ -1,5 +1,5 @@
 import type { AppointmentResponse } from '@yardslot/shared';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { ApiError } from '../../api/client';
 import {
   type StatusAction,
@@ -16,6 +16,7 @@ import { Modal } from '../../components/ui/Dialog';
 import { Alert, EmptyState, Skeleton } from '../../components/ui/Feedback';
 import { Field, Input } from '../../components/ui/Field';
 import { useToast } from '../../components/ui/toast-context';
+import { useNow } from '../../hooks/useNow';
 import { pl } from '../../i18n/pl';
 import { formatDateLong, formatTime, todayLocal } from '../../lib/time';
 import styles from './GatePage.module.scss';
@@ -24,16 +25,6 @@ import { CHECK_IN_CODE, QrScanner } from './QrScanner';
 const t = pl.gate;
 const MINUTE = 60_000;
 type Filter = 'waiting' | 'onYard' | 'all';
-
-/** „Teraz” odświeżane co minutę – oznaczenia spóźnień zmieniają się bez przeładowania. */
-function useNow(): number {
-  const [now, setNow] = useState(() => Date.now());
-  useEffect(() => {
-    const timer = window.setInterval(() => setNow(Date.now()), MINUTE);
-    return () => window.clearInterval(timer);
-  }, []);
-  return now;
-}
 
 const normalize = (value: string) => value.replace(/[\s-]+/g, '').toUpperCase();
 

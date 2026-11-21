@@ -3,13 +3,24 @@ import { useEffect, useRef, useState } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { ApiError, fieldIssues } from '../../api/client';
-import { useCreateGuestAppointment, usePublicYard, useSlots } from '../../api/queries';
+import {
+  useCarrierCompany,
+  useCarrierDrivers,
+  useCarrierTrucks,
+  useCreateCarrierAppointment,
+  useCreateGuestAppointment,
+  useMe,
+  usePublicYard,
+  useSlots,
+} from '../../api/queries';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Button } from '../../components/ui/Button';
 import { SegmentedControl } from '../../components/ui/Choice';
 import { cx } from '../../components/ui/cx';
 import { Alert, Card } from '../../components/ui/Feedback';
-import { Field, Input, Textarea } from '../../components/ui/Field';
+import { Field, Input, Select, Textarea } from '../../components/ui/Field';
+import { useToast } from '../../components/ui/toast-context';
+import { CarrierStatusNotice } from '../carrier/CarrierStatusNotice';
 import { pl } from '../../i18n/pl';
 import {
   addLocalDays,
@@ -37,7 +48,11 @@ import { VinListField } from './VinListField';
 const t = pl.booking;
 const LAST_STEP = STEP_FIELDS.length - 1;
 
-/** Rezerwacja gościa w 5 krokach: termin → laweta i kierowca → dokument i VIN-y → kontakt → podsumowanie. */
+/**
+ * Rezerwacja w 5 krokach: termin → laweta i kierowca → dokument i VIN-y → kontakt → podsumowanie.
+ * Gość: zgłoszenie do weryfikacji. Przewoźnik z kontem: kontakt i firma z konta, zapisane lawety
+ * i kierowcy do wyboru, awizacja od razu potwierdzona (przy ważnej umowie i OCP).
+ */
 export function BookingPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
@@ -64,6 +79,22 @@ export function BookingPage() {
     },
   });
   const { register, control, setValue, trigger, handleSubmit, setError, formState } = form;
+  const { data: me } = useMe();
+  const isCarrier = me?.role === 'CARRIER';
+  const company = useCarrierCompany(isCarrier);
+  const drivers = useCarrierDrivers(isCarrier);
+  const trucks = useCarrierTrucks(isCarrier);
+  const createCarrier = useCreateCarrierAppointment();
+  const mutation = isCarrier ? createCarrier : create;
+  const toast = useToast();
+
+  // Przewoźnik: dane kontaktowe i firma z konta (pola tylko do odczytu).
+  useEffect(() => {
+    if (!isCarrier || !me || !company.data) return;
+    setValue('contactName', `${me.firstName} ${me.lastName}`);
+    setValue('contactEmail', me.email);
+    setValue('companyName', company.data.name);
+  }, [isCarrier, me, company.data, setValue]);
   const { errors } = formState;
   const values = useWatch({ control }) as BookingFormValues;
   const tz = yard.data?.timezone;
@@ -100,9 +131,42 @@ export function BookingPage() {
     setConflict(null);
   };
 
+  const handleError = (error: Error) => {
+    if (error instanceof ApiError && error.code === 'SLOT_UNAVAILABLE') {
+      setConflict({ message: error.message, details: error.details as SlotConflictDetails });
+      return;
+    }
+    const issues = fieldIssues(error);
+    let firstStep = LAST_STEP;
+    for (const issue of issues) {
+      const field = fieldForPath(issue.path);
+      if (!field) continue;
+      setError(field, { message: issue.message });
+      firstStep = Math.min(firstStep, stepOfField(field));
+    }
+    if (issues.length > 0) setStep(firstStep);
+  };
+
   const submit = handleSubmit(
     (formValues) => {
       setConflict(null);
+      if (isCarrier) {
+        const {
+          contactName: _name,
+          contactEmail: _email,
+          companyName: _company,
+          website: _website,
+          ...body
+        } = toRequest(formValues);
+        createCarrier.mutate(body, {
+          onSuccess: (appt) => {
+            toast.show({ title: t.carrierConfirmed, description: appt.referenceNumber });
+            void navigate(`/przewoznik?awizacja=${appt.id}`, { replace: true });
+          },
+          onError: handleError,
+        });
+        return;
+      }
       create.mutate(toRequest(formValues), {
         onSuccess: (result) => {
           saveConfirmation({
@@ -112,21 +176,7 @@ export function BookingPage() {
           });
           void navigate('/potwierdzenie', { replace: true });
         },
-        onError: (error) => {
-          if (error instanceof ApiError && error.code === 'SLOT_UNAVAILABLE') {
-            setConflict({ message: error.message, details: error.details as SlotConflictDetails });
-            return;
-          }
-          const issues = fieldIssues(error);
-          let firstStep = LAST_STEP;
-          for (const issue of issues) {
-            const field = fieldForPath(issue.path);
-            if (!field) continue;
-            setError(field, { message: issue.message });
-            firstStep = Math.min(firstStep, stepOfField(field));
-          }
-          if (issues.length > 0) setStep(firstStep);
-        },
+        onError: handleError,
       });
     },
     (formErrors) => {
@@ -148,13 +198,14 @@ export function BookingPage() {
   };
 
   const generalError =
-    create.isError && !conflict && fieldIssues(create.error).length === 0
-      ? create.error.message
+    mutation.isError && !conflict && fieldIssues(mutation.error).length === 0
+      ? mutation.error.message
       : null;
 
   return (
     <div className={styles.page}>
       <PageHeader title={t.title} />
+      {isCarrier && company.data && <CarrierStatusNotice company={company.data} />}
 
       <ol className={styles.steps} aria-label={t.stepOf(step + 1, STEP_FIELDS.length)}>
         {t.steps.map((label, index) => (
@@ -247,6 +298,46 @@ export function BookingPage() {
 
           {step === 1 && (
             <div className={styles.grid}>
+              {isCarrier && (trucks.data?.length ?? 0) > 0 && (
+                <Field label={t.savedTruck} hint={t.savedHint}>
+                  <Select
+                    defaultValue=""
+                    onChange={(e) => {
+                      const truck = trucks.data?.find((x) => x.id === e.target.value);
+                      if (!truck) return;
+                      setValue('truckPlate', truck.truckPlate, { shouldValidate: true });
+                      setValue('trailerPlate', truck.trailerPlate ?? '', { shouldValidate: true });
+                    }}
+                  >
+                    <option value="">{t.pickSaved}</option>
+                    {trucks.data?.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.trailerPlate ? `${x.truckPlate} / ${x.trailerPlate}` : x.truckPlate}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
+              {isCarrier && (drivers.data?.length ?? 0) > 0 && (
+                <Field label={t.savedDriver} hint={t.savedHint}>
+                  <Select
+                    defaultValue=""
+                    onChange={(e) => {
+                      const driver = drivers.data?.find((x) => x.id === e.target.value);
+                      if (!driver) return;
+                      setValue('driverName', driver.name, { shouldValidate: true });
+                      setValue('driverPhone', driver.phone, { shouldValidate: true });
+                    }}
+                  >
+                    <option value="">{t.pickSaved}</option>
+                    {drivers.data?.map((x) => (
+                      <option key={x.id} value={x.id}>
+                        {x.name}
+                      </option>
+                    ))}
+                  </Select>
+                </Field>
+              )}
               <Field label={t.truckPlate} error={errors.truckPlate?.message} required>
                 <Input mono autoComplete="off" {...register('truckPlate')} />
               </Field>
@@ -285,11 +376,11 @@ export function BookingPage() {
           {step === 3 && (
             <div className={styles.grid}>
               <Field label={t.contactName} error={errors.contactName?.message} required>
-                <Input autoComplete="name" {...register('contactName')} />
+                <Input autoComplete="name" readOnly={isCarrier} {...register('contactName')} />
               </Field>
               <Field
                 label={t.contactEmail}
-                hint={t.contactEmailHint}
+                hint={isCarrier ? t.fromAccount : t.contactEmailHint}
                 error={errors.contactEmail?.message}
                 required
               >
@@ -297,6 +388,7 @@ export function BookingPage() {
                   type="email"
                   autoComplete="email"
                   inputMode="email"
+                  readOnly={isCarrier}
                   {...register('contactEmail')}
                 />
               </Field>
@@ -306,7 +398,11 @@ export function BookingPage() {
                 required
                 className={styles.wide}
               >
-                <Input autoComplete="organization" {...register('companyName')} />
+                <Input
+                  autoComplete="organization"
+                  readOnly={isCarrier}
+                  {...register('companyName')}
+                />
               </Field>
               <Field
                 label={t.carrierNote}
@@ -373,7 +469,7 @@ export function BookingPage() {
                 size="lg"
                 iconStart="check"
                 fullWidth
-                loading={create.isPending}
+                loading={mutation.isPending}
               >
                 {t.submit}
               </Button>

@@ -1,7 +1,7 @@
 import type { ManageAppointmentResponse } from '@yardslot/shared';
 import { Link, useParams } from 'react-router';
 import { ApiError } from '../../api/client';
-import { useManageAppointment } from '../../api/queries';
+import { useManageAppointment, useUpdateManagedAppointment } from '../../api/queries';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Badge, StatusBadge } from '../../components/ui/Badge';
 import { Alert, Card, Skeleton } from '../../components/ui/Feedback';
@@ -23,6 +23,7 @@ const f = pl.appointment.fields;
 export function ManagePage() {
   const { token = '' } = useParams();
   const query = useManageAppointment(token);
+  const update = useUpdateManagedAppointment(token);
 
   if (query.isPending) {
     return (
@@ -94,12 +95,20 @@ export function ManagePage() {
                 </dd>
               </div>
             </dl>
-            {a.permissions.canReschedule && <RescheduleSection token={token} appointment={a} />}
+            {a.permissions.canReschedule && (
+              <RescheduleSection
+                appointment={a}
+                timezone={tz}
+                maxVehicles={a.yard.maxVehiclesPerAppointment}
+                hint={t.rescheduleHint}
+                save={(body) => update.mutateAsync(body)}
+              />
+            )}
           </Card>
 
           <Card title={t.detailsTitle} headingLevel={2}>
             {open ? (
-              <DetailsForm token={token} appointment={a} />
+              <DetailsForm appointment={a} save={(body) => update.mutateAsync(body)} />
             ) : (
               <dl className={styles.dl}>
                 <div>

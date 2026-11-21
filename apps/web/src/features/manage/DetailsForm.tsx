@@ -1,12 +1,12 @@
 import {
+  type AppointmentType,
   type GuestUpdateAppointmentRequest,
   guestUpdateAppointmentRequestSchema,
-  type ManageAppointmentResponse,
   splitVinText,
 } from '@yardslot/shared';
+import { useMutation } from '@tanstack/react-query';
 import { useForm, useWatch } from 'react-hook-form';
 import { fieldIssues } from '../../api/client';
-import { useUpdateManagedAppointment } from '../../api/queries';
 import { Button } from '../../components/ui/Button';
 import { Alert } from '../../components/ui/Feedback';
 import { Field, Input } from '../../components/ui/Field';
@@ -14,6 +14,18 @@ import { useToast } from '../../components/ui/toast-context';
 import { pl } from '../../i18n/pl';
 import { VinListField } from '../booking/VinListField';
 import styles from './ManagePage.module.scss';
+
+/** Pola awizacji edytowane w tym formularzu (gość przez link, przewoźnik w panelu). */
+export interface EditableDetails {
+  referenceNumber: string;
+  type: AppointmentType;
+  vehicleCount: number;
+  vins: string[];
+  truckPlate: string;
+  trailerPlate: string | null;
+  driverName: string | null;
+  driverPhone: string | null;
+}
 
 interface FormValues {
   vinText: string;
@@ -32,7 +44,7 @@ const FIELD_FOR_PATH: Record<string, FieldName> = {
   driverPhone: 'driverPhone',
 };
 
-function defaults(a: ManageAppointmentResponse): FormValues {
+function defaults(a: EditableDetails): FormValues {
   return {
     vinText: a.vins.join('\n'),
     truckPlate: a.truckPlate,
@@ -56,14 +68,17 @@ function diff(start: FormValues, v: FormValues): GuestUpdateAppointmentRequest {
 
 /** Uzupełnienie VIN-ów (wklejanie listy z analizą na żywo), rejestracji i danych kierowcy. */
 export function DetailsForm({
-  token,
   appointment,
+  save,
+  vinsHint = pl.manage.vinsHint,
 }: {
-  token: string;
-  appointment: ManageAppointmentResponse;
+  appointment: EditableDetails;
+  /** Zapis zmian (link gościa albo panel przewoźnika) – zwraca awizację po zmianie. */
+  save: (body: GuestUpdateAppointmentRequest) => Promise<EditableDetails>;
+  vinsHint?: string;
 }) {
   const start = defaults(appointment);
-  const update = useUpdateManagedAppointment(token);
+  const update = useMutation({ mutationFn: save });
   const toast = useToast();
   const {
     register,
@@ -112,7 +127,7 @@ export function DetailsForm({
         expected={appointment.vehicleCount}
         required={appointment.type === 'PICKUP'}
         error={errors.vinText?.message}
-        deliveryHint={pl.manage.vinsHint}
+        deliveryHint={vinsHint}
       />
       <div className={styles.grid2}>
         <Field label={pl.appointment.fields.truck} error={errors.truckPlate?.message} required>

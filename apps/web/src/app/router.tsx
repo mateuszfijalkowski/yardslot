@@ -62,15 +62,36 @@ export const routes: RouteObject[] = [
       {
         path: 'przewoznik',
         lazy: async () => {
-          const { CarrierPanelPage } = await import('../features/carrier/CarrierPanelPage');
+          const { CarrierLayout } = await import('../features/carrier/CarrierLayout');
           return {
             Component: () => (
               <RequireRole roles={['CARRIER']}>
-                <CarrierPanelPage />
+                <CarrierLayout />
               </RequireRole>
             ),
           };
         },
+        children: [
+          {
+            index: true,
+            lazy: async () => ({
+              Component: (await import('../features/carrier/CarrierAppointmentsPage'))
+                .CarrierAppointmentsPage,
+            }),
+          },
+          {
+            path: 'flota',
+            lazy: async () => ({
+              Component: (await import('../features/carrier/FleetPage')).FleetPage,
+            }),
+          },
+          {
+            path: 'firma',
+            lazy: async () => ({
+              Component: (await import('../features/carrier/CompanyPage')).CompanyPage,
+            }),
+          },
+        ],
       },
       {
         path: 'panel',
@@ -146,9 +167,21 @@ export const routes: RouteObject[] = [
             }),
           },
           {
+            path: 'przewoznicy',
+            lazy: async () => ({
+              Component: (await import('../features/admin/CarriersPage')).CarriersPage,
+            }),
+          },
+          {
             path: 'plac',
             lazy: async () => ({
               Component: (await import('../features/admin/YardPage')).YardPage,
+            }),
+          },
+          {
+            path: 'audyt',
+            lazy: async () => ({
+              Component: (await import('../features/admin/AuditPage')).AuditPage,
             }),
           },
         ],
