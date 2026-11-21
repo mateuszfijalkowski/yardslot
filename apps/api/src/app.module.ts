@@ -7,6 +7,7 @@ import { HttpExceptionFilter } from './common/http/http-exception.filter.js';
 import { AppZodValidationPipe } from './common/validation/zod-validation.pipe.js';
 import { type Env, validateEnv } from './config/env.js';
 import { ClockModule } from './common/clock/clock.js';
+import { AppointmentsModule } from './modules/appointments/appointments.module.js';
 import { AuditModule } from './modules/audit/audit.module.js';
 import { AuthModule } from './modules/auth/auth.module.js';
 import { AvailabilityModule } from './modules/availability/availability.module.js';
@@ -42,6 +43,7 @@ import { YardsModule } from './modules/yards/yards.module.js';
     HealthModule,
     YardsModule,
     AvailabilityModule,
+    AppointmentsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: AppZodValidationPipe },

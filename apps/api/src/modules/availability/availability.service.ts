@@ -26,6 +26,11 @@ export interface ContextOptions {
   excludeAppointmentId?: string;
   /** Klient transakcji – odczyt w tej samej transakcji, w której zapisujemy (blokada doradcza). */
   tx?: Prisma.TransactionClient;
+  /**
+   * Personel (dyspozytor przekłada awizację) nie podlega oknu rezerwacji dla przewoźników:
+   * bez minimalnego wyprzedzenia i z horyzontem rocznym. Godziny, blokady i limit obowiązują zawsze.
+   */
+  staffOverride?: boolean;
 }
 
 /**
@@ -62,7 +67,9 @@ export class AvailabilityService {
       }),
     ]);
     return {
-      rules: toEngineRules(yard),
+      rules: options.staffOverride
+        ? { ...toEngineRules(yard), minLeadTimeHours: 0, bookingHorizonDays: 366 }
+        : toEngineRules(yard),
       operatingHours: toEngineOperatingHours(yard.operatingHours),
       closures: closures.map((c) => ({ start: c.startsAt, end: c.endsAt })),
       appointments: appointments.map((a) => ({ start: a.startAt, end: a.endAt })),
