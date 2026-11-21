@@ -13,7 +13,7 @@ for (const scheme of ['light', 'dark'] as const) {
       await page.goto('/dev/ui');
       await expect(page.getByRole('heading', { level: 1 })).toContainText('Design system');
       // FullCalendar 7 ma hashowane klasy – czekamy na tytuł okresu w naszym pasku narzędzi.
-      await expect(page.locator('#calendar h3')).not.toBeEmpty();
+      await expect(page.locator('#calendar [aria-live="polite"]').first()).not.toBeEmpty();
 
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'])

@@ -1,17 +1,20 @@
 import { defineConfig, devices } from '@playwright/test';
+import { E2E_ENV, E2E_WEB_PORT } from './e2e-env.js';
 
 const isCI = !!process.env['CI'];
-const webPort = Number(process.env['WEB_PORT'] ?? 5173);
-const apiPort = Number(process.env['API_PORT'] ?? 3000);
-const baseURL = `http://localhost:${webPort}`;
+const baseURL = `http://localhost:${E2E_WEB_PORT}`;
 
 /**
  * Testy uruchamiane na trzech klasach urządzeń (wymaganie projektu):
  * desktop, tablet (iPad – brama/dyspozytor), smartfon (Android + iOS – ochrona przy bramie).
+ *
+ * Własne serwery (API :3100, front :5180) i własna baza `yardslot_e2e` z danymi demo – testy nie
+ * kolidują z `pnpm dev` ani z bazą deweloperską. Przygotowanie bazy: `global-setup.ts`.
  */
 export default defineConfig({
   testDir: './tests',
   outputDir: './test-results',
+  globalSetup: './global-setup.ts',
   fullyParallel: true,
   forbidOnly: isCI,
   retries: isCI ? 2 : 0,
@@ -32,12 +35,12 @@ export default defineConfig({
     { name: 'phone-pixel', use: { ...devices['Pixel 7'] } },
     { name: 'phone-iphone', use: { ...devices['iPhone 15'] } },
   ],
-  // API (zbudowane) + front (Vite). Lokalnie używa już działających serwerów, jeśli są.
   webServer: [
     {
       command: 'pnpm --filter @yardslot/api start',
-      url: `http://localhost:${apiPort}/api/health`,
-      reuseExistingServer: !isCI,
+      url: `http://localhost:${E2E_ENV.API_PORT}/api/health`,
+      env: { ...process.env, ...E2E_ENV },
+      reuseExistingServer: false,
       timeout: 60_000,
       stdout: 'ignore',
       stderr: 'pipe',
@@ -45,7 +48,8 @@ export default defineConfig({
     {
       command: 'pnpm --filter @yardslot/web dev',
       url: baseURL,
-      reuseExistingServer: !isCI,
+      env: { ...process.env, ...E2E_ENV },
+      reuseExistingServer: false,
       timeout: 60_000,
     },
   ],

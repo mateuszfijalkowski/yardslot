@@ -19,7 +19,8 @@
     "db:seed": "prisma db seed",
     "db:reset": "prisma migrate reset --force",
     "db:studio": "prisma studio",
-    "test:e2e:cov": "vitest run --config ./vitest.config.e2e.ts --coverage"
+    "test:e2e:cov": "vitest run --config ./vitest.config.e2e.ts --coverage",
+    "db:ensure": "tsx prisma/ensure-database.ts"
   },
   "dependencies": {
     "@date-fns/tz": "1.5.0",
