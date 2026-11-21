@@ -18,9 +18,9 @@ describe('validateEnv', () => {
   });
 
   it('odrzuca brakujące i niepoprawne pola, wymieniając je w komunikacie', () => {
-    expect(() => validateEnv({ ...valid, DATABASE_URL: 'mysql://x', SMTP_HOST: undefined })).toThrow(
-      /DATABASE_URL[\s\S]*SMTP_HOST/,
-    );
+    expect(() =>
+      validateEnv({ ...valid, DATABASE_URL: 'mysql://x', SMTP_HOST: undefined }),
+    ).toThrow(/DATABASE_URL[\s\S]*SMTP_HOST/);
   });
 
   it('parsuje flagi logiczne zapisane tekstem', () => {

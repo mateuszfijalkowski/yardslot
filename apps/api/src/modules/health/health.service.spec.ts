@@ -6,10 +6,7 @@ import { HealthService } from './health.service.js';
 describe('HealthService', () => {
   it('zwraca odpowiedź zgodną ze wspólnym schematem', async () => {
     const moduleRef = await Test.createTestingModule({
-      providers: [
-        HealthService,
-        { provide: ConfigService, useValue: { get: () => '1.2.3' } },
-      ],
+      providers: [HealthService, { provide: ConfigService, useValue: { get: () => '1.2.3' } }],
     }).compile();
 
     const result = moduleRef.get(HealthService).check();

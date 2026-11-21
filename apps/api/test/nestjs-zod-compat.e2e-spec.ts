@@ -44,7 +44,12 @@ class CompatController {
   @ZodResponse({ type: ThingDto, status: 201 })
   create(@Body() body: CreateThingDto) {
     // Zwracamy celowo dodatkowe pole – serializer musi je wyciąć.
-    return { id: 'abc', name: body.name, vehicleCount: body.vehicleCount, secret: 'NIE-POWINNO-WYCIEC' };
+    return {
+      id: 'abc',
+      name: body.name,
+      vehicleCount: body.vehicleCount,
+      secret: 'NIE-POWINNO-WYCIEC',
+    };
   }
 
   @Get()
@@ -109,8 +114,16 @@ describe('nestjs-zod × NestJS 12 (zgodność)', () => {
       required: string[];
     };
     expect(create).toBeDefined();
-    expect(create.properties['name']).toMatchObject({ type: 'string', minLength: 3, maxLength: 50 });
-    expect(create.properties['vehicleCount']).toMatchObject({ type: 'integer', minimum: 1, maximum: 10 });
+    expect(create.properties['name']).toMatchObject({
+      type: 'string',
+      minLength: 3,
+      maxLength: 50,
+    });
+    expect(create.properties['vehicleCount']).toMatchObject({
+      type: 'integer',
+      minimum: 1,
+      maximum: 10,
+    });
     expect(create.properties['type']).toMatchObject({ enum: ['DELIVERY', 'PICKUP'] });
     expect(create.required.sort()).toEqual(['name', 'type', 'vehicleCount']);
 
@@ -119,7 +132,9 @@ describe('nestjs-zod × NestJS 12 (zgodność)', () => {
     expect(schemas['CompatThing_Output']).toMatchObject({ additionalProperties: false });
     const post = doc.paths['/api/v1/compat']?.post;
     expect(JSON.stringify(post?.requestBody)).toContain('#/components/schemas/CompatCreateThing');
-    expect(JSON.stringify(post?.responses?.['201'])).toContain('#/components/schemas/CompatThing_Output');
+    expect(JSON.stringify(post?.responses?.['201'])).toContain(
+      '#/components/schemas/CompatThing_Output',
+    );
 
     const health = doc.paths['/api/health']?.get;
     expect(JSON.stringify(health?.responses?.['200'])).toContain('HealthResponseDto_Output');
