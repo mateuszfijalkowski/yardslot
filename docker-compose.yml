@@ -56,6 +56,26 @@ services:
       test: ['CMD', '/mailpit', 'readyz']
 
   # --- Profil "full": aplikacja w kontenerach (obrazy produkcyjne) ---
+  # Jednorazowe migracje bazy przed startem API (etap "build" obrazu ma Prisma CLI;
+  # obraz runtime API zawiera tylko zależności produkcyjne).
+  # Dane demo:  docker compose --profile full run --rm migrate pnpm --filter @yardslot/api db:seed
+  migrate:
+    profiles: [full]
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+      target: build
+    image: yardslot-api-build:local
+    command: ['pnpm', '--filter', '@yardslot/api', 'db:deploy']
+    restart: 'no'
+    environment:
+      DATABASE_URL: postgresql://${POSTGRES_USER:-yardslot}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB:-yardslot}?schema=public
+      PRISMA_HIDE_UPDATE_MESSAGE: '1'
+      SEED_DEMO_DATA: ${SEED_DEMO_DATA:-true}
+      SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
+    depends_on:
+      postgres: { condition: service_healthy }
+
   api:
     profiles: [full]
     build:
@@ -74,7 +94,11 @@ services:
       SMTP_PORT: 1025
       SMTP_SECURE: 'false'
       MAIL_FROM: ${MAIL_FROM:-YardSlot <no-reply@yardslot.test>}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Ustaw JWT_ACCESS_SECRET w .env}
+      # Za nginx (kontener web) – jeden zaufany proxy, żeby limit żądań widział IP klienta.
+      TRUST_PROXY: 1
     depends_on:
+      migrate: { condition: service_completed_successfully }
       postgres: { condition: service_healthy }
       redis: { condition: service_healthy }
       mailpit: { condition: service_healthy }
