@@ -99,16 +99,20 @@ model User {
 /// w bazie tylko hash bieżącego sekretu. Sekret niezgodny z bieżącym = ponowne użycie
 /// starego tokenu → unieważnienie całej sesji.
 model Session {
-  id               String    @id @default(uuid(7)) @db.Uuid
-  userId           String    @db.Uuid
-  refreshTokenHash String
-  userAgent        String?
-  ip               String?
-  createdAt        DateTime  @default(now()) @db.Timestamptz(3)
-  lastUsedAt       DateTime  @default(now()) @db.Timestamptz(3)
-  expiresAt        DateTime  @db.Timestamptz(3)
-  revokedAt        DateTime? @db.Timestamptz(3)
-  revokedReason    String?
+  id                String    @id @default(uuid(7)) @db.Uuid
+  userId            String    @db.Uuid
+  refreshTokenHash  String
+  /// Hash poprzedniego sekretu + chwila rotacji: równoległe odświeżenie z dwóch kart w ciągu
+  /// kilku sekund to wyścig, a nie kradzież tokenu – nie unieważniamy wtedy sesji.
+  previousTokenHash String?
+  rotatedAt         DateTime? @db.Timestamptz(3)
+  userAgent         String?
+  ip                String?
+  createdAt         DateTime  @default(now()) @db.Timestamptz(3)
+  lastUsedAt        DateTime  @default(now()) @db.Timestamptz(3)
+  expiresAt         DateTime  @db.Timestamptz(3)
+  revokedAt         DateTime? @db.Timestamptz(3)
+  revokedReason     String?
 
   user User @relation(fields: [userId], references: [id], onDelete: Cascade)
 

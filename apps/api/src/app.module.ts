@@ -1,9 +1,14 @@
 import { Module } from '@nestjs/common';
-import { ConfigModule } from '@nestjs/config';
-import { APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { ConfigModule, ConfigService } from '@nestjs/config';
+import { APP_FILTER, APP_GUARD, APP_INTERCEPTOR, APP_PIPE } from '@nestjs/core';
+import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
 import { ZodSerializerInterceptor } from 'nestjs-zod';
+import { HttpExceptionFilter } from './common/http/http-exception.filter.js';
 import { AppZodValidationPipe } from './common/validation/zod-validation.pipe.js';
-import { validateEnv } from './config/env.js';
+import { type Env, validateEnv } from './config/env.js';
+import { AuditModule } from './modules/audit/audit.module.js';
+import { AuthModule } from './modules/auth/auth.module.js';
+import { CsrfGuard, JwtAuthGuard, RolesGuard } from './modules/auth/guards.js';
 import { HealthModule } from './modules/health/health.module.js';
 import { PrismaModule } from './modules/prisma/prisma.module.js';
 
@@ -16,12 +21,31 @@ import { PrismaModule } from './modules/prisma/prisma.module.js';
       envFilePath: ['.env', '../../.env'],
       validate: validateEnv,
     }),
+    ThrottlerModule.forRootAsync({
+      inject: [ConfigService],
+      useFactory: (config: ConfigService<Env, true>) => ({
+        // Limit ogólny na IP; ostrzejsze limity na logowaniu i formularzu publicznym (@Throttle).
+        throttlers: [{ name: 'default', ttl: 60_000, limit: 300 }],
+        // W testach e2e limit wyłączony (wiele żądań z jednego IP), chyba że test go włączy.
+        skipIf: () =>
+          config.get('NODE_ENV', { infer: true }) === 'test' &&
+          process.env['THROTTLE_IN_TESTS'] !== 'true',
+      }),
+    }),
     PrismaModule,
+    AuditModule,
+    AuthModule,
     HealthModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: AppZodValidationPipe },
     { provide: APP_INTERCEPTOR, useClass: ZodSerializerInterceptor },
+    { provide: APP_FILTER, useClass: HttpExceptionFilter },
+    // Globalne guardy w kolejności: limit żądań → uwierzytelnienie → role → CSRF.
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+    { provide: APP_GUARD, useClass: RolesGuard },
+    { provide: APP_GUARD, useClass: CsrfGuard },
   ],
 })
 export class AppModule {}

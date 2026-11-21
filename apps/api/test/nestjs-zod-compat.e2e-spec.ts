@@ -6,11 +6,13 @@
  *  3. generowanie OpenAPI ze schematów zod (Swagger) po `cleanupOpenApiDoc`.
  * Jeśli po aktualizacji którejś biblioteki ten test padnie – patrz plan B w ADR 0006.
  */
-import { Body, Controller, Get, type INestApplication, Post, Query } from '@nestjs/common';
+import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { createZodDto, ZodResponse } from 'nestjs-zod';
 import request from 'supertest';
 import { z } from 'zod';
 import { createOpenApiDocument } from '../src/app.setup.js';
+import { Public } from '../src/modules/auth/decorators.js';
 import { createTestApp } from './create-test-app.js';
 
 const createThingSchema = z
@@ -38,6 +40,7 @@ class CreateThingDto extends createZodDto(createThingSchema) {}
 class ThingDto extends createZodDto(thingSchema) {}
 class ListQueryDto extends createZodDto(listQuerySchema) {}
 
+@Public()
 @Controller('compat')
 class CompatController {
   @Post()
@@ -59,7 +62,7 @@ class CompatController {
 }
 
 describe('nestjs-zod × NestJS 12 (zgodność)', () => {
-  let app: INestApplication;
+  let app: NestExpressApplication;
 
   beforeAll(async () => {
     app = await createTestApp({ controllers: [CompatController] });

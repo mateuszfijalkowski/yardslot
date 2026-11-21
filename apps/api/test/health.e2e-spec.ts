@@ -1,10 +1,10 @@
-import type { INestApplication } from '@nestjs/common';
+import type { NestExpressApplication } from '@nestjs/platform-express';
 import { healthResponseSchema } from '@yardslot/shared';
 import request from 'supertest';
 import { createTestApp } from './create-test-app.js';
 
 describe('GET /api/health (e2e)', () => {
-  let app: INestApplication;
+  let app: NestExpressApplication;
 
   beforeAll(async () => {
     app = await createTestApp();

@@ -27,6 +27,24 @@ export const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASSWORD: z.string().optional(),
   MAIL_FROM: z.string().min(3),
+
+  // --- Uwierzytelnianie (ADR 0009) ---
+  /** Sekret HMAC do podpisu access tokenów (JWT HS256) i tokenów CSRF. Min. 32 znaki. */
+  JWT_ACCESS_SECRET: z.string().min(32, { message: 'Sekret musi mieć co najmniej 32 znaki.' }),
+  ACCESS_TOKEN_TTL_MINUTES: z.coerce.number().int().min(1).max(60).default(15),
+  /** Bezczynność, po której sesja wygasa (przesuwana przy każdym odświeżeniu). */
+  REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().min(1).max(30).default(7),
+  /** Bezwzględny limit życia sesji – potem trzeba zalogować się ponownie. */
+  SESSION_MAX_AGE_DAYS: z.coerce.number().int().min(1).max(90).default(30),
+  AUTH_MAX_FAILED_LOGINS: z.coerce.number().int().min(3).max(20).default(5),
+  AUTH_LOCKOUT_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
+  /** Atrybut `Secure` ciasteczek. Domyślnie włączony w produkcji. */
+  COOKIE_SECURE: z.preprocess((v) => (v === '' ? undefined : v), booleanFromString.optional()),
+  /**
+   * Express `trust proxy` – liczba zaufanych proxy przed API (nginx w profilu `full` = 1).
+   * Potrzebne, żeby rate limit i log audytu widziały prawdziwy adres IP klienta.
+   */
+  TRUST_PROXY: z.coerce.number().int().min(0).max(5).default(0),
 });
 
 export type Env = z.infer<typeof envSchema>;

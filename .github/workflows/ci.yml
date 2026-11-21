@@ -25,6 +25,7 @@ env:
   SMTP_HOST: localhost
   SMTP_PORT: '1025'
   MAIL_FROM: YardSlot <no-reply@yardslot.test>
+  JWT_ACCESS_SECRET: ci-only-secret-not-for-production-0123456789
 
 jobs:
   quality:

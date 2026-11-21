@@ -16,4 +16,8 @@ export const testEnv: Record<string, string> = {
   SMTP_HOST: 'localhost',
   SMTP_PORT: '1025',
   MAIL_FROM: 'YardSlot <no-reply@yardslot.test>',
+  // Wartość wyłącznie testowa.
+  JWT_ACCESS_SECRET: 'test-only-secret-not-for-production-0123456789',
+  AUTH_MAX_FAILED_LOGINS: '5',
+  AUTH_LOCKOUT_MINUTES: '15',
 };
