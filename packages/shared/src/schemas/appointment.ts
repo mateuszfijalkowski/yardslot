@@ -230,3 +230,45 @@ export const appointmentEventResponseSchema = z.object({
   createdAt: z.iso.datetime(),
 });
 export type AppointmentEventResponse = z.infer<typeof appointmentEventResponseSchema>;
+
+/** `GET /appointments/calendar?from&to` – lekka lista do kalendarza personelu (bez paginacji). */
+export const appointmentCalendarQuerySchema = z
+  .object({
+    from: isoDateSchema,
+    to: isoDateSchema,
+    /** Domyślnie bez odrzuconych i anulowanych (nie zajmują placu). */
+    includeInactive: z
+      .enum(['true', 'false'])
+      .default('false')
+      .transform((v) => v === 'true'),
+  })
+  .refine((q) => q.to >= q.from, { path: ['to'], message: 'Data „do” nie może być przed „od”.' })
+  .refine((q) => (Date.parse(q.to) - Date.parse(q.from)) / 86_400_000 < 62, {
+    path: ['to'],
+    message: 'Zakres może mieć najwyżej 62 dni.',
+  });
+export type AppointmentCalendarQuery = z.infer<typeof appointmentCalendarQuerySchema>;
+
+export const appointmentCalendarItemSchema = z.object({
+  id: uuidSchema,
+  referenceNumber: z.string(),
+  type: appointmentTypeSchema,
+  status: appointmentStatusSchema,
+  startAt: z.iso.datetime(),
+  endAt: z.iso.datetime(),
+  vehicleCount: z.number().int(),
+  truckPlate: z.string(),
+  /** Nazwa firmy: przewoźnik z kontem albo nazwa podana przez gościa. */
+  company: z.string().nullable(),
+});
+export type AppointmentCalendarItem = z.infer<typeof appointmentCalendarItemSchema>;
+export const appointmentCalendarResponseSchema = z.array(appointmentCalendarItemSchema);
+
+/** `GET /carriers` – firmy przewozowe do filtrów (personel). */
+export const carrierListItemSchema = z.object({
+  id: uuidSchema,
+  name: z.string(),
+  status: z.enum(['ACTIVE', 'SUSPENDED']),
+});
+export type CarrierListItem = z.infer<typeof carrierListItemSchema>;
+export const carrierListResponseSchema = z.array(carrierListItemSchema);

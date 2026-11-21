@@ -1,4 +1,6 @@
 import {
+  appointmentCalendarQuerySchema,
+  appointmentCalendarResponseSchema,
   appointmentEventResponseSchema,
   appointmentListQuerySchema,
   appointmentListResponseSchema,
@@ -43,4 +45,8 @@ export class GateCheckInRequestDto extends createZodDto(
       .max(16)
       .transform((v) => v.toUpperCase()),
   }),
+) {}
+export class AppointmentCalendarQueryDto extends createZodDto(appointmentCalendarQuerySchema) {}
+export class AppointmentCalendarResponseDto extends createZodDto(
+  appointmentCalendarResponseSchema,
 ) {}

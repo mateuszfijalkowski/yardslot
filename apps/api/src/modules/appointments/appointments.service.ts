@@ -1,5 +1,7 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import {
+  ACTIVE_APPOINTMENT_STATUSES,
+  type AppointmentCalendarQuery,
   type AppointmentListQuery,
   AppointmentStatus,
   AppointmentType,
@@ -196,6 +198,45 @@ export class AppointmentsService {
   }
 
   // ───────────────────────────── Odczyt (personel) ─────────────────────────────
+
+  /** Lekka lista do kalendarza personelu – zakres dni w strefie placu domyślnego, bez paginacji. */
+  async calendar(query: AppointmentCalendarQuery) {
+    const { timezone } = await this.yards.resolvePublic();
+    const items = await this.prisma.appointment.findMany({
+      where: {
+        startAt: { lt: localDayBounds(query.to, timezone).end },
+        endAt: { gt: localDayBounds(query.from, timezone).start },
+        ...(!query.includeInactive && {
+          status: { in: [...ACTIVE_APPOINTMENT_STATUSES, 'COMPLETED', 'NO_SHOW'] },
+        }),
+      },
+      orderBy: { startAt: 'asc' },
+      take: 5000,
+      select: {
+        id: true,
+        referenceNumber: true,
+        type: true,
+        status: true,
+        startAt: true,
+        endAt: true,
+        vehicleCount: true,
+        truckPlate: true,
+        companyName: true,
+        carrierCompany: { select: { name: true } },
+      },
+    });
+    return items.map((a) => ({
+      id: a.id,
+      referenceNumber: a.referenceNumber,
+      type: a.type,
+      status: a.status,
+      startAt: a.startAt.toISOString(),
+      endAt: a.endAt.toISOString(),
+      vehicleCount: a.vehicleCount,
+      truckPlate: a.truckPlate,
+      company: a.carrierCompany?.name ?? a.companyName,
+    }));
+  }
 
   async list(query: AppointmentListQuery) {
     const where: Prisma.AppointmentWhereInput = {

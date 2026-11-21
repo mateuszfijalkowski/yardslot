@@ -24,6 +24,8 @@ import type { AuthUser, RequestMeta } from '../auth/auth.types.js';
 import { CurrentUser, ReqMeta, Roles } from '../auth/decorators.js';
 import { toAppointmentResponse, toEventResponse, toNoteResponse } from './appointment.mapper.js';
 import {
+  AppointmentCalendarQueryDto,
+  AppointmentCalendarResponseDto,
   AppointmentEventListResponseDto,
   AppointmentIdParamDto,
   AppointmentListQueryDto,
@@ -70,6 +72,23 @@ export class AppointmentsController {
   async list(@Query() query: AppointmentListQueryDto) {
     const result = await this.appointments.list(query);
     return { ...result, items: result.items.map(toAppointmentResponse) };
+  }
+
+  // Przed `:id` – inaczej „calendar” trafiłby do walidacji identyfikatora.
+  @Get('calendar')
+  @ApiOperation({
+    summary: 'Awizacje do kalendarza (zakres dni, bez paginacji)',
+    description:
+      'Lekkie dane do widoków dzień/tydzień/miesiąc/lista. Domyślnie bez odrzuconych i anulowanych ' +
+      '(`includeInactive=true` – wszystkie). Maks. 62 dni.',
+  })
+  @ZodResponse({
+    type: AppointmentCalendarResponseDto,
+    status: 200,
+    description: 'Awizacje w zakresie',
+  })
+  calendar(@Query() query: AppointmentCalendarQueryDto) {
+    return this.appointments.calendar(query);
   }
 
   @Get(':id')
