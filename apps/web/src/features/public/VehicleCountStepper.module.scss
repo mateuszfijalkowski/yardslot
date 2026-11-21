@@ -1,0 +1,35 @@
+@use 'mixins' as *;
+
+.stepper {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.label {
+  font-weight: 600;
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.input {
+  width: 4.5rem;
+  min-height: var(--touch);
+  padding: 0 var(--space-2);
+  border: var(--border-width) solid var(--color-border);
+  border-radius: var(--radius);
+  background: var(--color-surface);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: 700;
+  text-align: center;
+
+  @include tabular;
+
+  &:focus-visible {
+    @include focus-ring(0);
+  }
+}

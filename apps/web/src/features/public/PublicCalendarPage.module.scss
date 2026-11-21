@@ -1,0 +1,107 @@
+@use 'mixins' as *;
+
+.page {
+  display: grid;
+  gap: var(--space-5);
+}
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-4) var(--space-6);
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+}
+
+.duration {
+  display: flex;
+  align-items: center;
+  min-height: var(--touch);
+  font-weight: 600;
+}
+
+.layout {
+  display: grid;
+  gap: var(--space-5);
+
+  @include from($bp-desktop) {
+    grid-template-columns: minmax(0, 1fr) 340px;
+    align-items: start;
+  }
+}
+
+.calendarCol {
+  min-width: 0;
+  padding: var(--space-4);
+  background: var(--color-surface);
+  border: var(--border-width) solid var(--color-border-subtle);
+  border-radius: var(--radius-lg);
+
+  @include until($bp-tablet) {
+    padding: var(--space-2);
+  }
+}
+
+.side {
+  display: grid;
+  gap: var(--space-4);
+  align-content: start;
+}
+
+.sideDate {
+  margin-bottom: var(--space-3);
+  font-weight: 700;
+
+  &::first-letter {
+    text-transform: uppercase;
+  }
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.legend {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+
+  li {
+    display: grid;
+    gap: var(--space-1);
+    justify-items: start;
+  }
+}
+
+.yardName {
+  font-weight: 700;
+}
+
+.hours {
+  display: grid;
+  gap: var(--space-1);
+  margin: var(--space-3) 0 0;
+
+  div {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--space-3);
+  }
+
+  dt {
+    text-transform: uppercase;
+    font-weight: 600;
+    color: var(--color-muted);
+  }
+
+  dd {
+    margin: 0;
+
+    @include tabular;
+  }
+}

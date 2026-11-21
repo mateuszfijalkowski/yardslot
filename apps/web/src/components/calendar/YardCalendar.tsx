@@ -7,10 +7,12 @@ import classicTheme from '@fullcalendar/react/themes/classic';
 import timeGridPlugin from '@fullcalendar/react/timegrid';
 import '@fullcalendar/react/skeleton.css';
 import '@fullcalendar/react/themes/classic/theme.css';
-import type { AppointmentStatus, OccupancyLevel } from '@yardslot/shared';
-import { APPOINTMENT_STATUS_UI } from '../../domain/status-ui';
+import type { OccupancyLevel } from '@yardslot/shared';
+import type { Tone } from '../../domain/status-ui';
 import { pl } from '../../i18n/pl';
+import { localDate } from '../../lib/time';
 import { Icon } from '../icons/Icon';
+import type { IconName } from '../icons/names';
 import { OccupancyBadge } from '../ui/Badge';
 import { IconButton } from '../ui/Button';
 import { SegmentedControl } from '../ui/Choice';
@@ -26,31 +28,12 @@ const FC_VIEW: Record<CalendarView, string> = {
   month: 'dayGridMonth',
   list: 'listWeek',
 };
-
-export interface CalendarAppointment {
-  id: string;
-  title: string;
-  start: Date | string;
-  end: Date | string;
-  status: AppointmentStatus;
-}
-
-export interface YardCalendarProps {
-  view: CalendarView;
-  onViewChange: (view: CalendarView) => void;
-  appointments?: readonly CalendarAppointment[];
-  /** Poziom zajętości dni (widok miesiąca) – kolor + ikona + etykieta w komórce dnia. */
-  dayLevels?: Readonly<Record<string, OccupancyLevel>>;
-  /** Godziny widoczne w widokach dnia i tygodnia. */
-  slotMinTime?: string;
-  slotMaxTime?: string;
-  initialDate?: Date | string;
-  timeZone?: string;
-  /** Widoki dostępne w przełączniku (domyślnie wszystkie). */
-  views?: readonly CalendarView[];
-  editable?: boolean;
-  onAppointmentClick?: (id: string) => void;
-}
+const FROM_FC: Record<string, CalendarView> = {
+  timeGridDay: 'day',
+  timeGridWeek: 'week',
+  dayGridMonth: 'month',
+  listWeek: 'list',
+};
 
 const VIEW_ICONS = {
   day: 'viewDay',
@@ -59,31 +42,89 @@ const VIEW_ICONS = {
   list: 'viewList',
 } as const;
 
+export interface CalendarItem {
+  id: string;
+  title: string;
+  start: string;
+  end: string;
+  tone: Tone;
+  /** Ikona statusu z etykietą dla czytników ekranu (status nie tylko kolorem). */
+  icon?: IconName;
+  iconLabel?: string;
+  /** Mono dla rejestracji. */
+  monoTitle?: boolean;
+  editable?: boolean;
+}
+
+export interface CalendarRange {
+  /** Pierwszy widoczny dzień (YYYY-MM-DD, strefa placu). */
+  from: string;
+  /** Ostatni widoczny dzień (włącznie). */
+  to: string;
+  view: CalendarView;
+}
+
+export interface BusinessHoursDay {
+  daysOfWeek: number[];
+  startTime: string;
+  endTime: string;
+}
+
+export interface YardCalendarProps {
+  view: CalendarView;
+  onViewChange: (view: CalendarView) => void;
+  views?: readonly CalendarView[];
+  items?: readonly CalendarItem[];
+  /** Poziom zajętości dni (widok miesiąca) – kolor + ikona + etykieta w komórce dnia. */
+  dayLevels?: Readonly<Record<string, OccupancyLevel>>;
+  /** Zaznaczony dzień (np. lista wolnych godzin obok kalendarza). */
+  selectedDate?: string | null;
+  onDateClick?: (date: string) => void;
+  onItemClick?: (id: string) => void;
+  /** Przeciągnięcie zdarzenia – `revert()` cofa zmianę, gdy serwer odrzuci nowy termin. */
+  onItemDrop?: (id: string, newStartIso: string, revert: () => void) => void;
+  onRangeChange?: (range: CalendarRange) => void;
+  businessHours?: BusinessHoursDay[];
+  slotMinTime?: string;
+  slotMaxTime?: string;
+  timeZone?: string;
+  /** Dzień, od którego kalendarz startuje (domyślnie dziś). */
+  initialDate?: string;
+  /** Nazwa dla czytników ekranu (np. „Kalendarz dostępności”). */
+  label: string;
+}
+
 /**
  * Kalendarz placu na FullCalendar 7 z własnym, kompaktowym paskiem narzędzi (ten sam na telefonie
- * i desktopie) i kolorami z tokenów Sygnału. Status awizacji: ton koloru + ikona + tekst w zdarzeniu.
+ * i desktopie) i kolorami z tokenów Sygnału.
  */
 export function YardCalendar({
   view,
   onViewChange,
-  appointments = [],
+  views = ['day', 'week', 'month', 'list'],
+  items = [],
   dayLevels,
+  selectedDate,
+  onDateClick,
+  onItemClick,
+  onItemDrop,
+  onRangeChange,
+  businessHours,
   slotMinTime = '06:00',
   slotMaxTime = '22:00',
-  initialDate,
   timeZone = 'Europe/Warsaw',
-  views = ['day', 'week', 'month', 'list'],
-  editable = false,
-  onAppointmentClick,
+  initialDate,
+  label,
 }: YardCalendarProps) {
   const controller = useCalendarController();
 
-  const events: EventInput[] = appointments.map((a) => ({
-    id: a.id,
-    title: a.title,
-    start: a.start,
-    end: a.end,
-    extendedProps: { status: a.status },
+  const events: EventInput[] = items.map((item) => ({
+    id: item.id,
+    title: item.title,
+    start: item.start,
+    end: item.end,
+    editable: item.editable ?? false,
+    extendedProps: { item },
   }));
 
   const changeView = (next: CalendarView) => {
@@ -92,7 +133,7 @@ export function YardCalendar({
   };
 
   return (
-    <div className={styles.calendar}>
+    <section className={styles.calendar} aria-label={label}>
       <div className={styles.toolbar}>
         <div className={styles.nav}>
           <IconButton
@@ -113,9 +154,9 @@ export function YardCalendar({
             onClick={() => controller.next()}
           />
         </div>
-        <h3 className={styles.title} aria-live="polite">
+        <h2 className={styles.title} aria-live="polite">
           {controller.view?.title}
-        </h3>
+        </h2>
         <SegmentedControl
           legend="Widok kalendarza"
           value={view}
@@ -131,7 +172,7 @@ export function YardCalendar({
         locale={plLocale}
         timeZone={timeZone}
         initialView={FC_VIEW[view]}
-        {...(initialDate !== undefined && { initialDate })}
+        {...(initialDate && { initialDate })}
         headerToolbar={false}
         height="auto"
         firstDay={1}
@@ -144,26 +185,48 @@ export function YardCalendar({
         dayMaxEvents={3}
         // Zdarzenia zawsze jako bloki w kolorze statusu (bez kropek widoku miesiąca).
         eventDisplay="block"
-        editable={editable}
+        // Tylko godzina startu – więcej miejsca na rejestrację w wąskich kolumnach tygodnia.
+        displayEventEnd={false}
+        views={{
+          timeGridWeek: { titleFormat: { day: 'numeric', month: 'short', year: 'numeric' } },
+          timeGridDay: {
+            titleFormat: { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' },
+          },
+          listWeek: { titleFormat: { day: 'numeric', month: 'short', year: 'numeric' } },
+        }}
+        {...(businessHours && { businessHours })}
         events={events}
+        eventDurationEditable={false}
+        // FullCalendar 7 (Temporal) podaje prawdziwe momenty – dzień placu liczymy w jego strefie.
+        datesSet={(info) => {
+          const end = new Date(info.end.getTime() - 1);
+          onRangeChange?.({
+            from: localDate(info.start, timeZone),
+            to: localDate(end, timeZone),
+            view: FROM_FC[info.view.type] ?? view,
+          });
+        }}
         eventClass={(info) => {
-          const status = info.event.extendedProps['status'] as AppointmentStatus | undefined;
-          return cx(styles.event, status && styles[APPOINTMENT_STATUS_UI[status].tone]);
+          const item = info.event.extendedProps['item'] as CalendarItem | undefined;
+          return cx(styles.event, item && styles[item.tone], onItemClick && styles.clickable);
         }}
         eventContent={(info) => {
-          const status = info.event.extendedProps['status'] as AppointmentStatus | undefined;
-          const ui = status ? APPOINTMENT_STATUS_UI[status] : undefined;
+          const item = info.event.extendedProps['item'] as CalendarItem | undefined;
           return (
             <span className={styles.eventInner}>
-              {ui && <Icon name={ui.icon} size={14} label={ui.label} />}
-              <span className={styles.eventTime}>{info.timeText}</span>
-              <span className={styles.eventTitle}>{info.event.title}</span>
+              {item?.icon && <Icon name={item.icon} size={14} label={item.iconLabel} />}
+              {info.timeText && <span className={styles.eventTime}>{info.timeText}</span>}
+              <span className={cx(styles.eventTitle, item?.monoTitle && styles.mono)}>
+                {info.event.title}
+              </span>
             </span>
           );
         }}
+        dayCellClass={(info) =>
+          cx(selectedDate && localDate(info.date, timeZone) === selectedDate && styles.selectedDay)
+        }
         dayCellTopContent={(info) => {
-          const key = toLocalKey(info.date);
-          const level = dayLevels?.[key];
+          const level = dayLevels?.[localDate(info.date, timeZone)];
           return (
             <span className={styles.dayTop}>
               <span>{info.dayNumberText}</span>
@@ -173,15 +236,12 @@ export function YardCalendar({
             </span>
           );
         }}
-        eventClick={(info) => onAppointmentClick?.(info.event.id)}
+        {...(onDateClick && { dateClick: (info) => onDateClick(info.dateStr.slice(0, 10)) })}
+        {...(onItemClick && { eventClick: (info) => onItemClick(info.event.id) })}
+        {...(onItemDrop && {
+          eventDrop: (info) => onItemDrop(info.event.id, info.event.startStr, info.revert),
+        })}
       />
-    </div>
+    </section>
   );
-}
-
-function toLocalKey(date: Date): string {
-  const y = date.getUTCFullYear();
-  const m = String(date.getUTCMonth() + 1).padStart(2, '0');
-  const d = String(date.getUTCDate()).padStart(2, '0');
-  return `${y}-${m}-${d}`;
 }

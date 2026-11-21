@@ -1,0 +1,58 @@
+@use 'mixins' as *;
+
+.wrap {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.analysis {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.count {
+  font-weight: 600;
+  color: var(--color-muted);
+
+  @include tabular;
+
+  &.over {
+    color: var(--color-danger-text);
+  }
+}
+
+.list {
+  display: grid;
+  gap: var(--space-1);
+  margin: 0;
+  padding: var(--space-3);
+  list-style: none;
+  border-radius: var(--radius);
+  background: var(--color-surface2);
+  font-size: var(--text-sm);
+
+  li {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--space-1) var(--space-2);
+  }
+
+  svg {
+    flex: none;
+  }
+}
+
+.vin {
+  @include mono;
+
+  font-weight: 600;
+}
+
+.error {
+  color: var(--color-danger-text);
+}
+
+.warning {
+  color: var(--color-warning-text);
+}

@@ -1,0 +1,96 @@
+@use 'mixins' as *;
+
+.page {
+  max-width: 960px;
+  margin: 0 auto;
+  display: grid;
+  gap: var(--space-5);
+}
+
+.layout {
+  display: grid;
+  gap: var(--space-5);
+
+  @include from($bp-tablet) {
+    grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr);
+    align-items: start;
+  }
+}
+
+.reference {
+  @include mono;
+
+  margin-bottom: var(--space-4);
+  font-size: var(--text-3xl);
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.dl {
+  display: grid;
+  gap: var(--space-3);
+  margin: 0;
+
+  div {
+    display: grid;
+    gap: var(--space-1);
+  }
+
+  dt {
+    color: var(--color-muted);
+    font-weight: 600;
+  }
+
+  dd {
+    margin: 0;
+  }
+}
+
+.qrBox {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  text-align: center;
+}
+
+// QR zawsze na białym tle (czytelny dla skanerów także w ciemnym motywie).
+.qr,
+.qrPlaceholder {
+  width: 220px;
+  height: 220px;
+  padding: var(--space-2);
+  background: #fff;
+  border-radius: var(--radius);
+  border: var(--border-width) solid var(--color-border-subtle);
+}
+
+.code {
+  @include mono;
+
+  font-size: var(--text-2xl);
+  font-weight: 600;
+  letter-spacing: 0.15em;
+}
+
+.muted {
+  color: var(--color-muted);
+}
+
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
+.more {
+  text-align: center;
+}
+
+@media print {
+  .actions,
+  .more {
+    display: none;
+  }
+}

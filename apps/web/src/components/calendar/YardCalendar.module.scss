@@ -82,6 +82,7 @@
 
 .title {
   grid-area: title;
+  font-size: var(--text-xl);
 
   @include display-text(var(--text-xl));
 
@@ -142,8 +143,19 @@
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+}
 
+.mono {
   @include mono;
+}
+
+.clickable {
+  cursor: pointer;
+}
+
+// Zaznaczony dzień (lista wolnych godzin obok kalendarza) – obramowanie, nie tylko tło.
+.selectedDay {
+  box-shadow: inset 0 0 0 3px var(--color-focus);
 }
 
 .dayTop {

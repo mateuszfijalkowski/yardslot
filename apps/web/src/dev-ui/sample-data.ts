@@ -1,5 +1,6 @@
 import type { AppointmentStatus, AppointmentType, OccupancyLevel } from '@yardslot/shared';
-import type { CalendarAppointment } from '../components/calendar/YardCalendar';
+import type { CalendarItem } from '../components/calendar/YardCalendar';
+import { APPOINTMENT_STATUS_UI } from '../domain/status-ui';
 
 /** Przykładowe (fikcyjne) dane do podglądu komponentów na /dev/ui. */
 export interface SampleAppointment {
@@ -59,12 +60,15 @@ export const SAMPLE_APPOINTMENTS: SampleAppointment[] = Array.from({ length: 24 
   };
 });
 
-export const SAMPLE_CALENDAR: CalendarAppointment[] = SAMPLE_APPOINTMENTS.map((a) => ({
+export const SAMPLE_CALENDAR: CalendarItem[] = SAMPLE_APPOINTMENTS.map((a) => ({
   id: a.id,
   title: a.truckPlate,
-  start: a.start,
-  end: a.end,
-  status: a.status,
+  start: a.start.toISOString(),
+  end: a.end.toISOString(),
+  tone: APPOINTMENT_STATUS_UI[a.status].tone,
+  icon: APPOINTMENT_STATUS_UI[a.status].icon,
+  iconLabel: APPOINTMENT_STATUS_UI[a.status].label,
+  monoTitle: true,
 }));
 
 /** Poziomy zajętości dni bieżącego miesiąca (klucz YYYY-MM-DD). */

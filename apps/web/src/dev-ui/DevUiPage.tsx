@@ -555,9 +555,10 @@ function CalendarSection() {
   return (
     <Section id="calendar">
       <YardCalendar
+        label="Przykładowy kalendarz"
         view={view}
         onViewChange={setView}
-        appointments={SAMPLE_CALENDAR}
+        items={SAMPLE_CALENDAR}
         dayLevels={levels}
       />
     </Section>
