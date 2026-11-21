@@ -52,3 +52,21 @@ export const OccupancyLevel = {
   CLOSED: 'closed',
 } as const;
 export type OccupancyLevel = (typeof OccupancyLevel)[keyof typeof OccupancyLevel];
+
+/** Rodzaj zdarzenia w historii awizacji (`AppointmentEvent`). */
+export const AppointmentAction = {
+  CREATED: 'CREATED',
+  UPDATED: 'UPDATED',
+  RESCHEDULED: 'RESCHEDULED',
+  APPROVED: 'APPROVED',
+  REJECTED: 'REJECTED',
+  CANCELLED: 'CANCELLED',
+  CHECKED_IN: 'CHECKED_IN',
+  CHECKED_OUT: 'CHECKED_OUT',
+  MARKED_NO_SHOW: 'MARKED_NO_SHOW',
+} as const;
+export type AppointmentAction = (typeof AppointmentAction)[keyof typeof AppointmentAction];
+
+/** Kto wykonał akcję na awizacji. */
+export const ActorType = { GUEST: 'GUEST', USER: 'USER', SYSTEM: 'SYSTEM' } as const;
+export type ActorType = (typeof ActorType)[keyof typeof ActorType];
