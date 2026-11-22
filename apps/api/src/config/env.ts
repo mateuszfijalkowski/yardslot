@@ -17,6 +17,10 @@ export const envSchema = z.object({
   /** Origin front-endu – jedyny dopuszczony przez CORS. */
   WEB_ORIGIN: z.url().default('http://localhost:5173'),
   APP_VERSION: z.string().default('dev'),
+  /** Poziom logów pino (`silent` w testach). */
+  LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent']).default('info'),
+  /** Czytelne logi w terminalu (pino-pretty, tylko poza produkcją); inaczej JSON. */
+  LOG_PRETTY: booleanFromString.default(false),
 
   DATABASE_URL: z.url({ protocol: /^postgres(ql)?$/ }),
   REDIS_URL: z.url({ protocol: /^rediss?$/ }),

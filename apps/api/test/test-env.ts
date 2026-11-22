@@ -18,6 +18,8 @@ export const testEnv: Record<string, string> = {
   MAIL_FROM: 'YardSlot <no-reply@yardslot.test>',
   // Workery kolejek wyłączone – testy podmieniają kolejkę maili na pamięciową (create-test-app).
   QUEUE_WORKERS_ENABLED: 'false',
+  // Bez logów żądań w wyniku testów.
+  LOG_LEVEL: 'silent',
   // Bez cache statystyk – każdy test resetuje bazę, a klucz cache (zakres dni) by się powtarzał.
   STATS_CACHE_TTL_SECONDS: '0',
   // Wartość wyłącznie testowa.
