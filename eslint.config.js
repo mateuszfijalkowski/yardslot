@@ -16,6 +16,8 @@ export default tseslint.config(
       'e2e/playwright-report/**',
       '**/*.d.ts',
       'apps/api/src/generated/**',
+      // Statyczne skrypty przeglądarki kopiowane bez bundlera (np. theme-init.js przed renderem).
+      'apps/web/public/**',
     ],
   },
 
@@ -26,7 +28,7 @@ export default tseslint.config(
     languageOptions: {
       parserOptions: {
         projectService: {
-          allowDefaultProject: ['*.js', '*.mjs', 'scripts/*.mjs'],
+          allowDefaultProject: ['*.js', '*.mjs', 'scripts/*.mjs', 'e2e/scripts/*.mjs'],
         },
         tsconfigRootDir: import.meta.dirname,
       },
@@ -51,7 +53,7 @@ export default tseslint.config(
   },
   {
     // Skrypty CLI (narzędzia, seed) – wypisywanie na konsolę to ich interfejs.
-    files: ['scripts/**/*.mjs', 'apps/api/prisma/**/*.ts'],
+    files: ['scripts/**/*.mjs', 'e2e/scripts/**/*.mjs', 'apps/api/prisma/**/*.ts'],
     rules: { 'no-console': 'off' },
   },
 

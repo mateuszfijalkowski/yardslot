@@ -22,5 +22,6 @@ RUN pnpm --filter @yardslot/shared build && pnpm --filter @yardslot/web build
 # --- Etap 2: nginx --------------------------------------------------------
 FROM nginxinc/nginx-unprivileged:1.31.7-alpine AS runtime
 COPY apps/web/nginx.conf /etc/nginx/conf.d/default.conf
+COPY apps/web/nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf
 COPY --from=build /repo/apps/web/dist /usr/share/nginx/html
 EXPOSE 8080

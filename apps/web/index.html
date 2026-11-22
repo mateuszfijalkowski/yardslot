@@ -6,13 +6,8 @@
     <meta name="description" content="YardSlot – awizacje przewoźników na plac postojowy" />
     <meta name="color-scheme" content="light dark" />
     <title>YardSlot</title>
-    <script>
-      // Motyw wybrany przez użytkownika – ustawiany przed renderem, żeby nie „mignął” inny (src/theme/theme.tsx).
-      try {
-        var t = localStorage.getItem('ys-theme');
-        if (t === 'light' || t === 'dark') document.documentElement.dataset.theme = t;
-      } catch (e) {}
-    </script>
+    <!-- Motyw i konfiguracja zod przed paczką aplikacji; osobny plik – CSP bez skryptów inline. -->
+    <script src="/boot.js"></script>
   </head>
   <body>
     <div id="root"></div>

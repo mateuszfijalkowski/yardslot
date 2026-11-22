@@ -67,6 +67,9 @@ jobs:
       - name: Format check
         run: pnpm format:check
 
+      - name: Audyt zależności produkcyjnych (podatności high/critical)
+        run: pnpm audit --prod --audit-level=high
+
       - name: Design tokens (aktualność + kontrast WCAG)
         run: pnpm tokens:check
 
