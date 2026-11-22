@@ -10,7 +10,8 @@
     "report": "playwright show-report",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "browsers": "playwright install chromium webkit",
-    "csp:check": "node scripts/check-csp.mjs"
+    "csp:check": "node scripts/check-csp.mjs",
+    "screenshots": "playwright test -c screenshots.config.ts"
   },
   "devDependencies": {
     "@axe-core/playwright": "4.14.0",

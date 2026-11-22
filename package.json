@@ -35,7 +35,8 @@
     "db:seed": "pnpm --filter @yardslot/api db:seed",
     "db:reset": "pnpm --filter @yardslot/api db:reset",
     "db:studio": "pnpm --filter @yardslot/api db:studio",
-    "prepare": "husky"
+    "prepare": "husky",
+    "screenshots": "pnpm --filter @yardslot/e2e screenshots"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",

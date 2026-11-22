@@ -7,5 +7,12 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["tests", "playwright.config.ts", "global-setup.ts", "e2e-env.ts"]
+  "include": [
+    "tests",
+    "screenshots",
+    "playwright.config.ts",
+    "screenshots.config.ts",
+    "global-setup.ts",
+    "e2e-env.ts"
+  ]
 }
