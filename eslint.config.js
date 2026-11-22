@@ -34,7 +34,6 @@ export default tseslint.config(
             'scripts/*.mjs',
             'scripts/perf/*.mjs',
             'e2e/scripts/*.mjs',
-            'tools/report/*.mjs',
           ],
         },
         tsconfigRootDir: import.meta.dirname,
@@ -56,7 +55,12 @@ export default tseslint.config(
   {
     files: ['**/*.js', '**/*.mjs'],
     ...tseslint.configs.disableTypeChecked,
-    languageOptions: { globals: globals.node },
+    // Scalenie, nie nadpisanie: disableTypeChecked wyłącza też projectService (inaczej pliki JS
+    // trafiają do projektu domyślnego TS, który ma limit 8 plików).
+    languageOptions: {
+      ...tseslint.configs.disableTypeChecked.languageOptions,
+      globals: globals.node,
+    },
   },
   {
     // Skrypty CLI (narzędzia, seed) – wypisywanie na konsolę to ich interfejs.
