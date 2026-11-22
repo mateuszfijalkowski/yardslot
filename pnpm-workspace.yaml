@@ -2,6 +2,7 @@ packages:
   - apps/*
   - packages/*
   - e2e
+  - tools/*
 
 # Skrypty instalacyjne (postinstall) zależności: pnpm 12 domyślnie je blokuje.
 # true = dopuszczony, false = zablokowany na stałe.

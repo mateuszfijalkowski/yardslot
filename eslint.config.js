@@ -34,6 +34,7 @@ export default tseslint.config(
             'scripts/*.mjs',
             'scripts/perf/*.mjs',
             'e2e/scripts/*.mjs',
+            'tools/report/*.mjs',
           ],
         },
         tsconfigRootDir: import.meta.dirname,
@@ -59,7 +60,12 @@ export default tseslint.config(
   },
   {
     // Skrypty CLI (narzędzia, seed) – wypisywanie na konsolę to ich interfejs.
-    files: ['scripts/**/*.mjs', 'e2e/scripts/**/*.mjs', 'apps/api/prisma/**/*.ts'],
+    files: [
+      'scripts/**/*.mjs',
+      'e2e/scripts/**/*.mjs',
+      'tools/**/*.mjs',
+      'apps/api/prisma/**/*.ts',
+    ],
     rules: { 'no-console': 'off' },
   },
 
