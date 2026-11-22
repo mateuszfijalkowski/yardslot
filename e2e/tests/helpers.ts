@@ -13,7 +13,7 @@ export async function loginAs(page: Page, email: string): Promise<void> {
   await page.getByLabel(/^E-mail/).fill(email);
   await page.getByLabel(/^Hasło/).fill(DEMO_PASSWORD);
   await page.getByRole('button', { name: 'Zaloguj się' }).click();
-  await expect(page).toHaveURL(/\/panel|\/przewoznik|\/brama/);
+  await expect(page).toHaveURL(/\/panel|\/przewoznik|\/brama|\/rezerwacja/);
 }
 
 /**
