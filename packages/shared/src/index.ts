@@ -7,6 +7,7 @@ export * from './schemas/availability.js';
 export * from './schemas/carrier.js';
 export * from './schemas/common.js';
 export * from './schemas/health.js';
+export * from './schemas/stats.js';
 export * from './schemas/user.js';
 export * from './schemas/vin.js';
 export * from './schemas/yard.js';

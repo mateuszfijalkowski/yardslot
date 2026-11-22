@@ -41,6 +41,8 @@ export const envSchema = z.object({
   QUEUE_WORKERS_ENABLED: booleanFromString.default(true),
   /** Ile maili wysyłać równolegle w jednym procesie. */
   MAIL_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
+  /** Ile sekund trzymać wynik statystyk w Redisie (0 = bez cache, np. w testach). */
+  STATS_CACHE_TTL_SECONDS: z.coerce.number().int().min(0).max(3600).default(60),
 
   // --- Uwierzytelnianie (ADR 0009) ---
   /** Sekret HMAC do podpisu access tokenów (JWT HS256) i tokenów CSRF. Min. 32 znaki. */

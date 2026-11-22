@@ -19,6 +19,7 @@ import { LiveModule } from './modules/live/live.module.js';
 import { MaintenanceModule } from './modules/maintenance/maintenance.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
 import { PrismaModule } from './modules/prisma/prisma.module.js';
+import { StatsModule } from './modules/stats/stats.module.js';
 import { UsersModule } from './modules/users/users.module.js';
 import { YardsModule } from './modules/yards/yards.module.js';
 
@@ -56,6 +57,7 @@ import { YardsModule } from './modules/yards/yards.module.js';
     UsersModule,
     MaintenanceModule,
     LiveModule,
+    StatsModule,
   ],
   providers: [
     { provide: APP_PIPE, useClass: AppZodValidationPipe },
