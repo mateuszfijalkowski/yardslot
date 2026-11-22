@@ -23,6 +23,9 @@ export function navItemsFor(user: CurrentUser | null | undefined): NavItem[] {
       items.push({ to: '/panel/weryfikacja', label: pl.nav.queue, icon: 'hourglass' });
     }
     items.push({ to: '/panel/awizacje', label: pl.nav.appointments, icon: 'viewList' });
+    if (user.role !== 'GATE') {
+      items.push({ to: '/panel/statystyki', label: pl.nav.stats, icon: 'chart' });
+    }
   }
   if (user.role === 'ADMIN') {
     items.push({ to: '/admin', label: pl.nav.admin, icon: 'settings' });

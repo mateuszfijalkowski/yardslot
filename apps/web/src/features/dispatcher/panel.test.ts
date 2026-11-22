@@ -57,6 +57,7 @@ describe('nawigacja wg roli', () => {
       '/panel',
       '/panel/weryfikacja',
       '/panel/awizacje',
+      '/panel/statystyki',
     ]);
     expect(navItemsFor(user('GATE')).map((i) => i.to)).toEqual([
       '/brama',

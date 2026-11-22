@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router';
+import { useEffect, useRef } from 'react';
+import { NavLink, Outlet, useLocation } from 'react-router';
 import { useAppointmentList, useMe } from '../../api/queries';
 import { navItemsFor } from '../../app/navigation';
 import { Icon } from '../../components/icons/Icon';
@@ -10,17 +11,26 @@ import styles from './Panel.module.scss';
 
 /**
  * Panel personelu: zakładki (kalendarz, kolejka do weryfikacji z licznikiem, tabela) i wspólna
- * szuflada szczegółów sterowana parametrem URL.
+ * szuflada szczegółów sterowana parametrem URL. Na telefonie pasek zakładek przewija się poziomo –
+ * aktywna zakładka jest wtedy przewijana do widoku.
  */
 export function PanelLayout() {
   const { data: user } = useMe();
   const { openId, close } = useOpenAppointment();
   const pending = useAppointmentList({ status: ['PENDING_VERIFICATION'], page: 1, pageSize: 1 });
   const tabs = navItemsFor(user).filter((item) => item.to.startsWith('/panel'));
+  const nav = useRef<HTMLElement>(null);
+  const { pathname } = useLocation();
+
+  useEffect(() => {
+    nav.current
+      ?.querySelector('[aria-current="page"]')
+      ?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }, [pathname]);
 
   return (
     <div className={styles.panel} data-wide="">
-      <nav className={styles.tabs} aria-label={pl.nav.staffNav}>
+      <nav ref={nav} className={styles.tabs} aria-label={pl.nav.staffNav}>
         {tabs.map((tab) => (
           <NavLink
             key={tab.to}

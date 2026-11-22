@@ -34,6 +34,12 @@
   --color-inactive-bg: #eee5f9;
   --color-inactive-text: #4a2479;
   --color-inactive-solid: #7b4bc0;
+  --color-chart1: #2a78d6;
+  --color-chart2: #eb6834;
+  --color-chart-seq: #1c5cab;
+  --color-chart-good: #0ca30c;
+  --color-chart-warning: #fab219;
+  --color-chart-critical: #d03b3b;
 }
 
 @mixin theme-dark {
@@ -69,4 +75,10 @@
   --color-inactive-bg: #2b1f40;
   --color-inactive-text: #d9c6ff;
   --color-inactive-solid: #a985ec;
+  --color-chart1: #3987e5;
+  --color-chart2: #d95926;
+  --color-chart-seq: #6da7ec;
+  --color-chart-good: #0ca30c;
+  --color-chart-warning: #fab219;
+  --color-chart-critical: #d03b3b;
 }

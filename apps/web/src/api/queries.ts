@@ -35,6 +35,7 @@ import {
   currentUserSchema,
   type LoginRequest,
   slotsResponseSchema,
+  statsSummaryResponseSchema,
   temporaryPasswordResponseSchema,
   type UpdateAppointmentRequest,
   type UpdateOperatingHoursRequest,
@@ -282,6 +283,20 @@ export function useAddNote() {
         schema: appointmentNoteResponseSchema,
       }),
     onSuccess: (_note, { id }) => qc.invalidateQueries({ queryKey: keys.notes(id) }),
+  });
+}
+
+// ───────────────────────────── Statystyki ─────────────────────────────
+
+/** Panel statystyk – serwer trzyma wynik w krótkim cache, front odświeża co minutę. */
+export function useStats(from: string, to: string) {
+  return useQuery({
+    queryKey: ['stats', from, to] as const,
+    queryFn: () =>
+      api('/stats/summary', { query: { from, to }, schema: statsSummaryResponseSchema }),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+    refetchInterval: 60_000,
   });
 }
 

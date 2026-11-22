@@ -144,6 +144,19 @@ export const routes: RouteObject[] = [
             },
           },
           {
+            path: 'statystyki',
+            lazy: async () => {
+              const { StatsPage } = await import('../features/stats/StatsPage');
+              return {
+                Component: () => (
+                  <RequireRole roles={['DISPATCHER']}>
+                    <StatsPage />
+                  </RequireRole>
+                ),
+              };
+            },
+          },
+          {
             path: 'awizacje',
             lazy: async () => ({
               Component: (await import('../features/dispatcher/AppointmentsPage')).AppointmentsPage,

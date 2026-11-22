@@ -1,7 +1,11 @@
 {
-  "$comment": "Paleta kierunku „Sygnał” (wybrany 21.11.2026). Jedyne źródło kolorów aplikacji: `pnpm tokens` generuje z niego _theme.generated.scss, `pnpm tokens:check` sprawdza aktualność pliku i kontrast WCAG 2.2 AA. Tony: success = wolne/potwierdzone, warning = ograniczone/do weryfikacji, danger = pełne/błąd, neutral = zamknięte/zakończone, info = informacja/potwierdzona, inactive (fiolet) = anulowana.",
+  "$comment": "Paleta kierunku „Sygnał” (wybrany 21.11.2026). Jedyne źródło kolorów aplikacji: `pnpm tokens` generuje z niego _theme.generated.scss, `pnpm tokens:check` sprawdza aktualność pliku i kontrast WCAG 2.2 AA. Tony: success = wolne/potwierdzone, warning = ograniczone/do weryfikacji, danger = pełne/błąd, neutral = zamknięte/zakończone, info = informacja/potwierdzona, inactive (fiolet) = anulowana. Wykresy: chart1/chart2 = serie (dostawa/odbiór, słupki jednej serii), chartSeq = skala sekwencyjna, chartGood/Warning/Critical = punktualność (zawsze z ikoną i etykietą; chartWarning na jasnym tle < 3:1 celowo).",
   "name": "Sygnał",
-  "fonts": { "ui": "Barlow", "display": "Barlow Condensed", "mono": "JetBrains Mono" },
+  "fonts": {
+    "ui": "Barlow",
+    "display": "Barlow Condensed",
+    "mono": "JetBrains Mono"
+  },
   "light": {
     "bg": "#F4F3EF",
     "surface": "#FFFFFF",
@@ -33,7 +37,13 @@
     "infoSolid": "#1D5FB0",
     "inactiveBg": "#EEE5F9",
     "inactiveText": "#4A2479",
-    "inactiveSolid": "#7B4BC0"
+    "inactiveSolid": "#7B4BC0",
+    "chart1": "#2A78D6",
+    "chart2": "#EB6834",
+    "chartSeq": "#1C5CAB",
+    "chartGood": "#0CA30C",
+    "chartWarning": "#FAB219",
+    "chartCritical": "#D03B3B"
   },
   "dark": {
     "bg": "#121314",
@@ -66,6 +76,12 @@
     "infoSolid": "#4C9BF0",
     "inactiveBg": "#2B1F40",
     "inactiveText": "#D9C6FF",
-    "inactiveSolid": "#A985EC"
+    "inactiveSolid": "#A985EC",
+    "chart1": "#3987E5",
+    "chart2": "#D95926",
+    "chartSeq": "#6DA7EC",
+    "chartGood": "#0CA30C",
+    "chartWarning": "#FAB219",
+    "chartCritical": "#D03B3B"
   }
 }
