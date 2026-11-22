@@ -16,7 +16,7 @@ import { type Column, DataTable, Pagination, type SortState } from '../../compon
 import { Alert, EmptyState } from '../../components/ui/Feedback';
 import { Field, Input, Select } from '../../components/ui/Field';
 import { pl } from '../../i18n/pl';
-import { formatDateShort, formatTime } from '../../lib/time';
+import { formatDateShort, formatTime, todayLocal } from '../../lib/time';
 import { DRAWER_PARAM, useOpenAppointment } from './panel-state';
 import styles from './Panel.module.scss';
 
@@ -62,6 +62,13 @@ export function AppointmentsPage() {
     next.delete(DRAWER_PARAM);
     setParams(next, { replace: true });
   };
+
+  // Domyślnie awizacje od dziś (praca bieżąca) – bez tego pierwsza strona to najstarsza historia,
+  // a baza liczy i sortuje całą tabelę. Wyczyszczenie daty pokazuje wszystkie (tylko po wejściu).
+  useEffect(() => {
+    if (!params.has('od') && !params.has('q')) setFilter({ od: todayLocal(tz) }, false);
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- tylko przy wejściu na stronę
+  }, []);
 
   // Wyszukiwanie z opóźnieniem 300 ms – bez zapytania przy każdym znaku.
   useEffect(() => {
