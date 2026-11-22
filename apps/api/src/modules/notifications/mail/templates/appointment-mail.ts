@@ -20,8 +20,8 @@ export interface AppointmentMailContext {
     contactName: string;
   };
   yard: { name: string; address: string; timezone: string };
-  /** Link zarządzania (gość) albo do panelu (przewoźnik z kontem). */
-  link?: { kind: 'manage' | 'panel'; url: string; expiresAt?: Date } | null;
+  /** Link do awizacji w panelu przewoźnika (po zalogowaniu). */
+  link?: { url: string } | null;
   reason?: string | null;
   previousStartAt?: Date | null;
   /** cid osadzonego kodu QR (gdy mail go zawiera). */
@@ -65,17 +65,9 @@ function details(
 
 function linkAction(ctx: AppointmentMailContext): Pick<MailContent, 'action' | 'note'> {
   if (!ctx.link) return {};
-  if (ctx.link.kind === 'panel') {
-    return { action: { label: 'Otwórz panel przewoźnika', url: ctx.link.url } };
-  }
   return {
-    action: { label: 'Zarządzaj awizacją', url: ctx.link.url },
-    note:
-      'Przez link możesz uzupełnić VIN-y i dane kierowcy, przełożyć lub anulować awizację. ' +
-      'Nie przekazuj go osobom trzecim' +
-      (ctx.link.expiresAt
-        ? ` – jest ważny do ${formatLocal(ctx.link.expiresAt, ctx.yard.timezone, 'd MMMM yyyy')}.`
-        : '.'),
+    action: { label: 'Otwórz awizację w panelu', url: ctx.link.url },
+    note: 'W panelu przewoźnika uzupełnisz VIN-y i dane kierowcy, przełożysz lub anulujesz awizację.',
   };
 }
 
@@ -104,7 +96,7 @@ export function renderAppointmentMail(ctx: AppointmentMailContext): RenderedMail
         badge,
         paragraphs: [
           greeting,
-          'Dziękujemy za awizację. Dyspozytor sprawdzi zgłoszenie – potwierdzenie z kodem QR do wjazdu wyślemy osobnym mailem.',
+          'Dziękujemy za awizację. Plac wymaga zatwierdzenia terminów przez dyspozytora – potwierdzenie z kodem QR do wjazdu wyślemy osobnym mailem.',
         ],
         details: details(ctx, false),
         ...linkAction(ctx),

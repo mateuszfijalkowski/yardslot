@@ -1,34 +1,30 @@
 import { describe, expect, it } from 'vitest';
 import {
   appointmentListQuerySchema,
-  createGuestAppointmentRequestSchema,
+  carrierAppointmentRequestSchema,
   operatingHoursWeekSchema,
   yardRulesSchema,
 } from '../index.js';
 
-const validGuest = {
+const validRequest = {
   type: 'DELIVERY',
   startAt: '2026-12-01T08:00:00+01:00',
   vehicleCount: 2,
   documentNumber: 'WZ/2026/001',
   truckPlate: 'wx 1234a',
-  contactName: 'Jan Testowy',
-  contactEmail: 'Jan@Example.com',
-  companyName: 'Fikcyjny Transport Sp. z o.o.',
 };
 
-describe('createGuestAppointmentRequestSchema', () => {
-  it('normalizuje rejestrację, e-mail i puste pola opcjonalne', () => {
-    const parsed = createGuestAppointmentRequestSchema.parse({ ...validGuest, trailerPlate: '' });
+describe('carrierAppointmentRequestSchema', () => {
+  it('normalizuje rejestrację i puste pola opcjonalne', () => {
+    const parsed = carrierAppointmentRequestSchema.parse({ ...validRequest, trailerPlate: '' });
     expect(parsed.truckPlate).toBe('WX1234A');
     expect(parsed.trailerPlate).toBeUndefined();
-    expect(parsed.contactEmail).toBe('jan@example.com');
     expect(parsed.vins).toEqual([]);
   });
 
   it('DELIVERY: VIN-y opcjonalne, ale nie więcej niż aut', () => {
-    const result = createGuestAppointmentRequestSchema.safeParse({
-      ...validGuest,
+    const result = carrierAppointmentRequestSchema.safeParse({
+      ...validRequest,
       vehicleCount: 1,
       vins: ['1M8GDM9AXKP042788', '1HGCM82633A004352'],
     });
@@ -37,8 +33,8 @@ describe('createGuestAppointmentRequestSchema', () => {
   });
 
   it('PICKUP: liczba VIN-ów musi równać się liczbie aut', () => {
-    const result = createGuestAppointmentRequestSchema.safeParse({
-      ...validGuest,
+    const result = carrierAppointmentRequestSchema.safeParse({
+      ...validRequest,
       type: 'PICKUP',
       vins: ['1M8GDM9AXKP042788'],
     });
@@ -49,8 +45,8 @@ describe('createGuestAppointmentRequestSchema', () => {
   });
 
   it('odrzuca zduplikowany VIN ze ścieżką do pozycji', () => {
-    const result = createGuestAppointmentRequestSchema.safeParse({
-      ...validGuest,
+    const result = carrierAppointmentRequestSchema.safeParse({
+      ...validRequest,
       type: 'PICKUP',
       vins: ['1M8GDM9AXKP042788', '1m8gdm9axkp042788'],
     });
@@ -58,8 +54,8 @@ describe('createGuestAppointmentRequestSchema', () => {
   });
 
   it('wymaga strefy czasowej w dacie startu', () => {
-    const result = createGuestAppointmentRequestSchema.safeParse({
-      ...validGuest,
+    const result = carrierAppointmentRequestSchema.safeParse({
+      ...validRequest,
       startAt: '2026-12-01T08:00:00',
     });
     expect(result.success).toBe(false);
@@ -99,7 +95,8 @@ describe('yardRulesSchema', () => {
     cancellationCutoffHours: 2,
     lateToleranceMinutes: 30,
     noShowAfterMinutes: 60,
-    guestDataRetentionDays: 90,
+    personalDataRetentionDays: 90,
+    requireDispatcherApproval: false,
   };
 
   it('akceptuje przykładowe reguły i tryb bez limitów (null)', () => {

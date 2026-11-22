@@ -17,7 +17,7 @@ export const LIVE_CHANNEL = 'yardslot:live';
  */
 export type LiveMessage =
   | {
-      channel: 'public';
+      channel: 'availability';
       type: 'availability.changed';
       data: { yardId: string; date: string | null };
     }
@@ -27,7 +27,7 @@ export type LiveMessage =
       data: { appointmentId: string; change: string; status: string; dates: string[] };
     };
 
-/** Zmiany, które wpływają na zajętość dni (kanał publiczny). */
+/** Zmiany, które wpływają na zajętość dni (kanał dostępności). */
 const OCCUPANCY_CHANGES = new Set(['created', 'rescheduled', 'cancelled', 'rejected', 'updated']);
 
 /**
@@ -122,7 +122,7 @@ export class LiveEventsService implements OnModuleInit, OnModuleDestroy {
     return [
       staff,
       ...e.affectedDates.map((date): LiveMessage => ({
-        channel: 'public',
+        channel: 'availability',
         type: 'availability.changed',
         data: { yardId: e.yardId, date },
       })),
@@ -132,7 +132,7 @@ export class LiveEventsService implements OnModuleInit, OnModuleDestroy {
   private fromAvailability(e: AvailabilityChangedEvent): LiveMessage[] {
     const dates = e.dates ?? [null];
     return dates.map((date) => ({
-      channel: 'public',
+      channel: 'availability',
       type: 'availability.changed',
       data: { yardId: e.yardId, date },
     }));

@@ -2,7 +2,7 @@ import {
   type ClosureResponse,
   minutesToTimeOfDay,
   type OperatingHoursDay,
-  type PublicYardResponse,
+  type YardInfoResponse,
   type YardResponse,
 } from '@yardslot/shared';
 import type { Closure, OperatingHours, Yard } from '../../generated/prisma/client.js';
@@ -41,7 +41,8 @@ export function toYardRules(yard: Yard): YardResponse['rules'] {
     cancellationCutoffHours: yard.cancellationCutoffHours,
     lateToleranceMinutes: yard.lateToleranceMinutes,
     noShowAfterMinutes: yard.noShowAfterMinutes,
-    guestDataRetentionDays: yard.guestDataRetentionDays,
+    personalDataRetentionDays: yard.personalDataRetentionDays,
+    requireDispatcherApproval: yard.requireDispatcherApproval,
   };
 }
 
@@ -58,7 +59,7 @@ export function toYardResponse(yard: YardWithHours): YardResponse {
   };
 }
 
-export function toPublicYardResponse(yard: YardWithHours): PublicYardResponse {
+export function toYardInfoResponse(yard: YardWithHours): YardInfoResponse {
   return {
     id: yard.id,
     name: yard.name,
@@ -69,6 +70,7 @@ export function toPublicYardResponse(yard: YardWithHours): PublicYardResponse {
     bookingHorizonDays: yard.bookingHorizonDays,
     minLeadTimeHours: yard.minLeadTimeHours,
     cancellationCutoffHours: yard.cancellationCutoffHours,
+    requireDispatcherApproval: yard.requireDispatcherApproval,
     operatingHours: toOperatingHoursDays(yard.operatingHours),
   };
 }

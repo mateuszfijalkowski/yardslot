@@ -20,7 +20,7 @@ export type AppointmentMailTemplate =
 
 /**
  * Zadanie w kolejce maili. Celowo bez danych osobowych i bez tokenów: worker w chwili wysyłki
- * doczytuje aktualny stan awizacji i sam generuje link zarządzania (ADR 0012).
+ * doczytuje aktualny stan awizacji i buduje treść z linkiem do panelu (ADR 0012, 0015).
  */
 export type MailJob =
   | {

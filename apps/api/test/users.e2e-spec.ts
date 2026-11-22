@@ -4,7 +4,7 @@ import { PrismaService } from '../src/modules/prisma/prisma.service.js';
 import { createUser, login, loginAs } from './auth-helpers.js';
 import { createTestApp } from './create-test-app.js';
 import { resetDatabase } from './db.js';
-import { at, createYard, localDay } from './fixtures.js';
+import { at, createCarrierCompany, createYard, localDay } from './fixtures.js';
 
 describe('Panel admina – konta i podgląd wpływu blokady (e2e)', () => {
   let app: NestExpressApplication;
@@ -123,9 +123,11 @@ describe('Panel admina – konta i podgląd wpływu blokady (e2e)', () => {
 
   it('podgląd wpływu blokady: aktywne awizacje w przedziale', async () => {
     const yard = await createYard(prisma);
+    const company = await createCarrierCompany(prisma);
     const day = localDay(3);
     const base = {
       yardId: yard.id,
+      carrierCompanyId: company.id,
       type: 'DELIVERY' as const,
       vehicleCount: 1,
       documentNumber: 'WZ/1',

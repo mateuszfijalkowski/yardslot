@@ -20,6 +20,7 @@ describe('Zadania cykliczne i przypomnienia (e2e)', () => {
   let prisma: PrismaService;
   let maintenance: MaintenanceService;
   let yardId: string;
+  let companyId: string;
   const clock = new TestClock();
   const queue = new InMemoryMailQueue();
   const transport = new RecordingMailTransport();
@@ -36,6 +37,7 @@ describe('Zadania cykliczne i przypomnienia (e2e)', () => {
     transport.clear();
     await resetDatabase(prisma);
     yardId = (await createYard(prisma)).id;
+    companyId = (await createCarrierCompany(prisma)).id;
   });
 
   afterAll(async () => {
@@ -57,6 +59,7 @@ describe('Zadania cykliczne i przypomnienia (e2e)', () => {
         truckPlate: 'PO11111',
         contactName: 'Anna Testowa',
         contactEmail: 'anna@example.com',
+        carrierCompanyId: companyId,
         checkInCode: `MNT${String(seq).padStart(5, '0')}`,
         ...data,
       },
@@ -162,40 +165,41 @@ describe('Zadania cykliczne i przypomnienia (e2e)', () => {
     expect(await maintenance.runNoShowSweep()).toBe(0);
   });
 
-  it('anonimizacja: dane gości po okresie retencji, bez przewoźników i świeżych awizacji', async () => {
-    const company = await createCarrierCompany(prisma);
+  it('anonimizacja: dane osobowe po okresie retencji, świeże awizacje bez zmian', async () => {
     const old = await insert({
       status: 'COMPLETED',
       startAt: new Date(Date.now() - 100 * DAY),
       driverName: 'Jan Kierowca',
       driverPhone: '+48 600 000 000',
-      manageTokens: { create: { tokenHash: 'h'.repeat(64), expiresAt: new Date() } },
+      carrierNote: 'Kontakt do kierowcy: Jan, tel. jak wyżej',
     });
-    const carrier = await insert({
+    const fresh = await insert({
       status: 'COMPLETED',
-      startAt: new Date(Date.now() - 100 * DAY),
-      carrierCompanyId: company.id,
+      startAt: new Date(Date.now() - 10 * DAY),
+      driverName: 'Piotr Kierowca',
     });
-    const fresh = await insert({ status: 'COMPLETED', startAt: new Date(Date.now() - 10 * DAY) });
 
     expect(await maintenance.runAnonymization()).toBe(1);
-    const anonymized = await prisma.appointment.findUniqueOrThrow({
-      where: { id: old.id },
-      include: { manageTokens: true },
-    });
+    const anonymized = await prisma.appointment.findUniqueOrThrow({ where: { id: old.id } });
     expect(anonymized).toMatchObject({
       contactEmail: ANONYMIZED_EMAIL,
       driverName: null,
       driverPhone: null,
-      manageTokens: [],
+      carrierNote: null,
+      // Dane do statystyk zostają (firma, liczba aut, status).
+      carrierCompanyId: companyId,
+      vehicleCount: 1,
+      status: 'COMPLETED',
     });
     expect(anonymized.anonymizedAt).not.toBeNull();
-    expect(anonymized.vehicleCount).toBe(1); // dane do statystyk zostają
-    for (const id of [carrier.id, fresh.id]) {
-      const row = await prisma.appointment.findUniqueOrThrow({ where: { id } });
-      expect(row.contactEmail).toBe('anna@example.com');
-    }
+    expect(await prisma.appointment.findUniqueOrThrow({ where: { id: fresh.id } })).toMatchObject({
+      contactEmail: 'anna@example.com',
+      driverName: 'Piotr Kierowca',
+    });
     expect(await maintenance.runAnonymization()).toBe(0);
+    expect(
+      await prisma.auditLog.count({ where: { action: 'gdpr.personal_data_anonymized' } }),
+    ).toBe(1);
   });
 
   it('OCP: ostrzeżenie raz na polisę, tylko dla aktywnych firm w oknie 14 dni', async () => {

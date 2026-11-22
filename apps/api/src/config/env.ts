@@ -28,7 +28,7 @@ export const envSchema = z.object({
   SMTP_PASSWORD: z.string().optional(),
   MAIL_FROM: z.string().min(3),
   /**
-   * Adres front-endu w linkach z maili (link zarządzania, panel). Puste = WEB_ORIGIN.
+   * Adres front-endu w linkach z maili (awizacja w panelu przewoźnika). Puste = WEB_ORIGIN.
    * Inny niż WEB_ORIGIN np. gdy front stoi za domeną publiczną, a CORS dotyczy adresu wewnętrznego.
    */
   PUBLIC_WEB_URL: z.preprocess((v) => (v === '' ? undefined : v), z.url().optional()),

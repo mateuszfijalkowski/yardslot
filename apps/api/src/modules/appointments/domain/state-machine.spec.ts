@@ -72,14 +72,14 @@ describe('planTransition – reguły biznesowe', () => {
     ).toBe(true);
   });
 
-  it('anulowanie przez personel wymaga powodu; przewoźnik i gość – bez powodu, ale do terminu granicznego', () => {
+  it('anulowanie przez personel wymaga powodu; przewoźnik – bez powodu, ale do terminu granicznego', () => {
     expect(planTransition('CANCEL', input('CONFIRMED')).ok).toBe(false);
     expect(planTransition('CANCEL', input('CONFIRMED', { reason: 'Zmiana planu' }))).toMatchObject({
       ok: true,
       patch: { cancelledAt: new Date('2026-12-02T08:00:00Z') },
     });
 
-    for (const actor of ['CARRIER', 'GUEST'] as ActorKind[]) {
+    for (const actor of ['CARRIER'] as ActorKind[]) {
       // Start 09:00Z, granica 2 h → 07:00Z.
       expect(
         planTransition(
@@ -171,13 +171,22 @@ describe('planTransition – reguły biznesowe', () => {
 });
 
 describe('statusAfterReschedule', () => {
-  it('gość przekładający potwierdzoną awizację wraca do weryfikacji', () => {
-    expect(statusAfterReschedule('CONFIRMED', 'GUEST')).toBe('PENDING_VERIFICATION');
-    expect(statusAfterReschedule('PENDING_VERIFICATION', 'GUEST')).toBe('PENDING_VERIFICATION');
+  it('bez wymogu zatwierdzenia: przewoźnik i personel zachowują status', () => {
+    expect(statusAfterReschedule('CONFIRMED', 'CARRIER', false)).toBe('CONFIRMED');
+    expect(statusAfterReschedule('CONFIRMED', 'STAFF', false)).toBe('CONFIRMED');
+    expect(statusAfterReschedule('PENDING_VERIFICATION', 'CARRIER', false)).toBe(
+      'PENDING_VERIFICATION',
+    );
   });
 
-  it('personel i przewoźnik z kontem zachowują status', () => {
-    expect(statusAfterReschedule('CONFIRMED', 'STAFF')).toBe('CONFIRMED');
-    expect(statusAfterReschedule('CONFIRMED', 'CARRIER')).toBe('CONFIRMED');
+  it('plac wymaga zatwierdzenia: przełożenie przez przewoźnika wraca do weryfikacji', () => {
+    expect(statusAfterReschedule('CONFIRMED', 'CARRIER', true)).toBe('PENDING_VERIFICATION');
+    expect(statusAfterReschedule('PENDING_VERIFICATION', 'CARRIER', true)).toBe(
+      'PENDING_VERIFICATION',
+    );
+  });
+
+  it('personel przekłada bez ponownej weryfikacji także przy wymogu zatwierdzenia', () => {
+    expect(statusAfterReschedule('CONFIRMED', 'STAFF', true)).toBe('CONFIRMED');
   });
 });

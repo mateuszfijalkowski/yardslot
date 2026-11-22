@@ -24,16 +24,6 @@ export const FICTIONAL_COMPANIES = [
   'Przewozy Testowe Sp. z o.o.',
 ] as const;
 
-/** Nazwy firm dla gości (bez konta) – też wymyślone. */
-export const FICTIONAL_GUEST_COMPANIES = [
-  'Laweta Testowa – Jan Przykładowy',
-  'Przewóz Aut Demo',
-  'Fikcyjny Transport Samochodów',
-  'Usługi Lawetowe Próbne',
-  'Auto-Trans Zmyślony',
-  'Holowanie Testowe 24h',
-] as const;
-
 export const FICTIONAL_INSURERS = [
   'Przykładowe Ubezpieczenia TU S.A.',
   'Fikcyjne Towarzystwo Ubezpieczeń',
@@ -83,15 +73,4 @@ export function fakeCheckInCode(): string {
 export function fakeDocumentNumber(type: 'DELIVERY' | 'PICKUP', year: number): string {
   const prefix = type === 'DELIVERY' ? 'WZ' : 'ZO';
   return `${prefix}/${year}/${faker.string.fromCharacters(DIGITS, 5)}`;
-}
-
-/** Transliteracja do adresu e-mail: „Łucja Żółć” → „lucja.zolc”. */
-export function emailLocalPart(firstName: string, lastName: string): string {
-  const map: Record<string, string> = { ł: 'l', Ł: 'l' };
-  return `${firstName}.${lastName}`
-    .replace(/[łŁ]/g, (c) => map[c] ?? c)
-    .normalize('NFD')
-    .replace(/\p{Diacritic}/gu, '')
-    .toLowerCase()
-    .replace(/[^a-z.]/g, '');
 }

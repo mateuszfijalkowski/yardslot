@@ -34,7 +34,7 @@ import { YardsModule } from './modules/yards/yards.module.js';
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<Env, true>) => ({
-        // Limit ogólny na IP; ostrzejsze limity na logowaniu i formularzu publicznym (@Throttle).
+        // Limit ogólny na IP; ostrzejsze limity na logowaniu (@Throttle).
         throttlers: [{ name: 'default', ttl: 60_000, limit: 300 }],
         // W testach e2e limit wyłączony (wiele żądań z jednego IP), chyba że test go włączy.
         skipIf: () =>

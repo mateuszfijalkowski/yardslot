@@ -5,7 +5,6 @@ import QRCode from 'qrcode';
 import { ClockService } from '../../../common/clock/clock.js';
 import type { Env } from '../../../config/env.js';
 import { appointmentIcs } from '../../appointments/appointment-ics.js';
-import { ManageTokensService } from '../../appointments/manage-tokens.service.js';
 import { PrismaService } from '../../prisma/prisma.service.js';
 import type { AppointmentMailTemplate, MailJob } from './mail-queue.js';
 import { type MailAttachment, MailTransport } from './mail-transport.js';
@@ -39,7 +38,6 @@ export class MailProcessor {
   constructor(
     private readonly prisma: PrismaService,
     private readonly transport: MailTransport,
-    private readonly manageTokens: ManageTokensService,
     private readonly clock: ClockService,
     config: ConfigService<Env, true>,
   ) {
@@ -73,19 +71,10 @@ export class MailProcessor {
       address: appointment.yard.address,
       timezone: appointment.yard.timezone,
     };
-    let link: { kind: 'manage' | 'panel'; url: string; expiresAt?: Date } | null = null;
-    if (WITH_LINK.has(appointment.status)) {
-      if (appointment.carrierCompanyId) {
-        link = { kind: 'panel', url: `${this.webUrl}/przewoznik` };
-      } else {
-        const issued = await this.manageTokens.issue(appointment.id, appointment.endAt);
-        link = {
-          kind: 'manage',
-          url: `${this.webUrl}/zarzadzaj/${issued.token}`,
-          expiresAt: issued.expiresAt,
-        };
-      }
-    }
+    // Link do awizacji w panelu przewoźnika (wymaga logowania – w mailu nie ma tokenu dostępu).
+    const link = WITH_LINK.has(appointment.status)
+      ? { url: `${this.webUrl}/przewoznik?awizacja=${appointment.id}` }
+      : null;
 
     const confirmed = appointment.status === 'CONFIRMED';
     const withQr = WITH_QR.has(job.template) && confirmed;

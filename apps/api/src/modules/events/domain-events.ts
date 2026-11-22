@@ -16,7 +16,7 @@ export const AppointmentChange = {
 } as const;
 export type AppointmentChange = (typeof AppointmentChange)[keyof typeof AppointmentChange];
 
-export type ChangeActor = 'STAFF' | 'CARRIER' | 'GUEST' | 'SYSTEM';
+export type ChangeActor = 'STAFF' | 'CARRIER' | 'SYSTEM';
 
 /**
  * Zdarzenie domenowe awizacji. Bez danych osobowych – odbiorcy (maile, SSE) sami doczytują

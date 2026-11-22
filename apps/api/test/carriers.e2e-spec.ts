@@ -59,7 +59,6 @@ describe('Przewoźnicy z kontem (e2e)', () => {
         status: 'CONFIRMED',
         contactEmail: s.user.email,
         carrierCompany: { id: s.company.id },
-        companyName: null,
       });
       await flushAsync();
       expect(queue.templatesFor(res.body.id)).toContain('CONFIRMED');
@@ -196,6 +195,60 @@ describe('Przewoźnicy z kontem (e2e)', () => {
       .set('X-CSRF-Token', s.csrf)
       .send({ startAt: at(localDay(5), '12:00').toISOString() })
       .expect(409);
+  });
+
+  it('plac wymaga zatwierdzenia: rezerwacja czeka na dyspozytora, przełożenie wraca do weryfikacji', async () => {
+    await prisma.yard.updateMany({ data: { requireDispatcherApproval: true } });
+    const s = await carrierSession();
+    const created = await s.agent
+      .post('/api/v1/carrier/appointments')
+      .set('X-CSRF-Token', s.csrf)
+      .send(booking(at(localDay(3), '10:00')))
+      .expect(201);
+    expect(created.body.status).toBe('PENDING_VERIFICATION');
+    await flushAsync();
+    expect(queue.templatesFor(created.body.id)).toEqual(['RECEIVED']);
+
+    const dispatcher = await loginAs(app, prisma, 'DISPATCHER');
+    await dispatcher.agent
+      .post(`/api/v1/appointments/${created.body.id}/approve`)
+      .set('X-CSRF-Token', dispatcher.csrf)
+      .expect(200);
+    const moved = await s.agent
+      .patch(`/api/v1/carrier/appointments/${created.body.id}`)
+      .set('X-CSRF-Token', s.csrf)
+      .send({ startAt: at(localDay(4), '12:00').toISOString() })
+      .expect(200);
+    expect(moved.body.status).toBe('PENDING_VERIFICATION');
+    // Zmiana danych bez nowego terminu nie cofa potwierdzenia.
+    await dispatcher.agent
+      .post(`/api/v1/appointments/${created.body.id}/approve`)
+      .set('X-CSRF-Token', dispatcher.csrf)
+      .expect(200);
+    const edited = await s.agent
+      .patch(`/api/v1/carrier/appointments/${created.body.id}`)
+      .set('X-CSRF-Token', s.csrf)
+      .send({ driverName: 'Piotr Kierowca' })
+      .expect(200);
+    expect(edited.body.status).toBe('CONFIRMED');
+  });
+
+  it('plik .ics: własna awizacja → kalendarz; obca → 404', async () => {
+    const a = await carrierSession(await createCarrierCompany(prisma, { name: 'Firma A' }));
+    const b = await carrierSession(await createCarrierCompany(prisma, { name: 'Firma B' }));
+    const created = await a.agent
+      .post('/api/v1/carrier/appointments')
+      .set('X-CSRF-Token', a.csrf)
+      .send(booking(at(localDay(3), '10:00')))
+      .expect(201);
+    const ics = await a.agent
+      .get(`/api/v1/carrier/appointments/${created.body.id}/ics`)
+      .expect(200);
+    expect(ics.headers['content-type']).toContain('text/calendar');
+    expect(ics.headers['content-disposition']).toContain(`${created.body.referenceNumber}.ics`);
+    expect(ics.text).toContain(`UID:${created.body.id}@yardslot`);
+    expect(ics.text).not.toContain(a.user.email);
+    await b.agent.get(`/api/v1/carrier/appointments/${created.body.id}/ics`).expect(404);
   });
 
   it('moja firma: ostrzeżenie o OCP wygasającym w ciągu 14 dni', async () => {

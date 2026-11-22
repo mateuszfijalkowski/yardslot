@@ -69,5 +69,5 @@ export const AppointmentAction = {
 export type AppointmentAction = (typeof AppointmentAction)[keyof typeof AppointmentAction];
 
 /** Kto wykonał akcję na awizacji. */
-export const ActorType = { GUEST: 'GUEST', USER: 'USER', SYSTEM: 'SYSTEM' } as const;
+export const ActorType = { USER: 'USER', SYSTEM: 'SYSTEM' } as const;
 export type ActorType = (typeof ActorType)[keyof typeof ActorType];

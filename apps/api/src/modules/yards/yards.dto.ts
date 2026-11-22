@@ -4,7 +4,7 @@ import {
   closureListQuerySchema,
   closureRequestSchema,
   closureResponseSchema,
-  publicYardResponseSchema,
+  yardInfoResponseSchema,
   updateOperatingHoursRequestSchema,
   updateYardRequestSchema,
   uuidSchema,
@@ -15,7 +15,7 @@ import { z } from 'zod';
 
 export class YardResponseDto extends createZodDto(yardResponseSchema) {}
 export class YardListResponseDto extends createZodDto(z.array(yardResponseSchema)) {}
-export class PublicYardResponseDto extends createZodDto(publicYardResponseSchema) {}
+export class YardInfoResponseDto extends createZodDto(yardInfoResponseSchema) {}
 export class UpdateYardRequestDto extends createZodDto(updateYardRequestSchema) {}
 export class UpdateOperatingHoursRequestDto extends createZodDto(
   updateOperatingHoursRequestSchema,

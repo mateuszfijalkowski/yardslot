@@ -7,10 +7,8 @@ import {
   AppointmentType,
   type CarrierAppointment,
   type CarrierUpdateAppointmentRequest,
-  type CreateGuestAppointment,
   type CreateNoteRequest,
   type RemoveVehicleRequest,
-  type GuestUpdateAppointmentRequest,
   normalizeVin,
   type SlotConflictDetails,
   SlotUnavailableReason,
@@ -36,16 +34,17 @@ import {
 import { PrismaService } from '../prisma/prisma.service.js';
 import type { YardWithHours } from '../yards/yard.mapper.js';
 import { YardsService } from '../yards/yards.service.js';
+import { appointmentIcs } from './appointment-ics.js';
 import { COMPANY_SELECT, PERSON_SELECT } from './appointment.mapper.js';
 import { BOOKING_TX_OPTIONS, lockYardDays, nextReferenceSequence } from './booking-lock.js';
 import {
   type ActorKind,
   EDITABLE_STATUSES,
   planTransition,
+  statusAfterReschedule,
   type Transition,
   type TransitionError,
 } from './domain/state-machine.js';
-import { ManageTokensService } from './manage-tokens.service.js';
 import {
   CARRIER_PROBLEM_MESSAGES,
   CarrierVerificationProvider,
@@ -89,7 +88,7 @@ const TRANSITION_CHANGE: Record<Transition, AppointmentChange> = {
   MARK_NO_SHOW: 'no_show',
 };
 
-/** Kto wykonuje przejście: personel / przewoźnik (konto), gość (link), system (cron). */
+/** Kto wykonuje przejście: personel, przewoźnik (konto) albo system (cron). */
 export interface TransitionActor {
   kind: ActorKind;
   userId: string | null;
@@ -102,10 +101,9 @@ export const staffActor = (user: AuthUser, meta: RequestMeta): TransitionActor =
   ip: meta.ip,
 });
 
-const EVENT_ACTOR_TYPE: Record<ActorKind, 'USER' | 'GUEST' | 'SYSTEM'> = {
+const EVENT_ACTOR_TYPE: Record<ActorKind, 'USER' | 'SYSTEM'> = {
   STAFF: 'USER',
   CARRIER: 'USER',
-  GUEST: 'GUEST',
   SYSTEM: 'SYSTEM',
 };
 
@@ -122,7 +120,6 @@ export class AppointmentsService {
     private readonly availability: AvailabilityService,
     private readonly audit: AuditService,
     private readonly clock: ClockService,
-    private readonly manageTokens: ManageTokensService,
     private readonly events: DomainEvents,
     private readonly carrierVerification: CarrierVerificationProvider,
   ) {}
@@ -146,77 +143,16 @@ export class AppointmentsService {
     });
   }
 
-  // ───────────────────────────── Rezerwacja gościa ─────────────────────────────
-
-  async createGuest(dto: CreateGuestAppointment, meta: RequestMeta) {
-    const yard = await this.yards.resolvePublic(dto.yardId);
-    this.assertVehicleLimit(yard, dto.vehicleCount);
-    const start = new Date(dto.startAt);
-
-    const { appointment, manageToken } = await this.prisma.$transaction(async (tx) => {
-      // 1) blokada dnia → 2) sprawdzenie dostępności → 3) zapis. Wszystko w jednej transakcji.
-      await lockYardDays(tx, yard.id, [localDateOf(start, yard.timezone)]);
-      const evaluation = await this.availability.evaluate(yard, start, dto.vehicleCount, { tx });
-      if (!evaluation.ok) throw this.slotConflict(yard, evaluation);
-
-      const now = this.clock.now();
-      const year = Number(localDateOf(now, yard.timezone).slice(0, 4));
-      const referenceNumber = formatReferenceNumber(year, await nextReferenceSequence(tx, year));
-      const created = await tx.appointment.create({
-        data: {
-          referenceNumber,
-          yardId: yard.id,
-          type: dto.type,
-          status: AppointmentStatus.PENDING_VERIFICATION,
-          startAt: start,
-          endAt: evaluation.end,
-          vehicleCount: dto.vehicleCount,
-          documentNumber: dto.documentNumber,
-          vins: dto.vins,
-          truckPlate: dto.truckPlate,
-          trailerPlate: dto.trailerPlate ?? null,
-          driverName: dto.driverName ?? null,
-          driverPhone: dto.driverPhone ?? null,
-          contactName: dto.contactName,
-          contactEmail: dto.contactEmail,
-          companyName: dto.companyName,
-          carrierNote: dto.carrierNote ?? null,
-          checkInCode: await this.uniqueCheckInCode(tx),
-          events: {
-            create: {
-              actorType: 'GUEST',
-              action: 'CREATED',
-              toStatus: AppointmentStatus.PENDING_VERIFICATION,
-              // Bez danych osobowych w metadanych (RODO) – tylko kontekst techniczny.
-              metadata: { channel: 'public-form', ipPresent: meta.ip !== null },
-            },
-          },
-        },
-      });
-      // Token linku zarządzania dla strony potwierdzenia (mail dostaje własny – ADR 0012).
-      const issued = await this.manageTokens.issue(created.id, created.endAt, tx);
-      return { appointment: created, manageToken: issued };
-    }, BOOKING_TX_OPTIONS);
-
-    this.publish('created', appointment, 'GUEST', {
-      dates: [localDateOf(appointment.startAt, yard.timezone)],
-    });
-    return {
-      appointment,
-      manageToken: manageToken.token,
-      manageTokenExpiresAt: manageToken.expiresAt,
-    };
-  }
-
   // ───────────────────────────── Rezerwacja przewoźnika (konto) ─────────────────────────────
 
   /**
-   * Przewoźnik z kontem: firma aktywna, umowa i OCP ważne w dniu awizacji → od razu CONFIRMED
-   *. W przeciwnym razie 409 z powodami blokady. Kontakt = dane konta.
+   * Rezerwacja (tylko przewoźnicy z kontem – ADR 0015): firma aktywna, umowa i OCP ważne w dniu
+   * awizacji → CONFIRMED, a gdy plac wymaga zatwierdzenia – PENDING_VERIFICATION
+   * (decyzja do dyspozytora). Bez ważnych dokumentów 409 z powodami blokady. Kontakt = dane konta.
    */
   async createForCarrier(dto: CarrierAppointment, user: AuthUser, meta: RequestMeta) {
     const companyId = this.requireCompany(user);
-    const yard = await this.yards.resolvePublic(dto.yardId);
+    const yard = await this.yards.resolveDefault(dto.yardId);
     this.assertVehicleLimit(yard, dto.vehicleCount);
     const start = new Date(dto.startAt);
     await this.assertCarrierEligible(companyId, yard.timezone, start);
@@ -228,12 +164,15 @@ export class AppointmentsService {
 
       const year = Number(localDateOf(this.clock.now(), yard.timezone).slice(0, 4));
       const referenceNumber = formatReferenceNumber(year, await nextReferenceSequence(tx, year));
+      const status = yard.requireDispatcherApproval
+        ? AppointmentStatus.PENDING_VERIFICATION
+        : AppointmentStatus.CONFIRMED;
       return tx.appointment.create({
         data: {
           referenceNumber,
           yardId: yard.id,
           type: dto.type,
-          status: AppointmentStatus.CONFIRMED,
+          status,
           startAt: start,
           endAt: evaluation.end,
           vehicleCount: dto.vehicleCount,
@@ -245,7 +184,6 @@ export class AppointmentsService {
           driverPhone: dto.driverPhone ?? null,
           contactName: `${user.firstName} ${user.lastName}`,
           contactEmail: user.email,
-          companyName: null,
           carrierCompanyId: companyId,
           createdByUserId: user.id,
           carrierNote: dto.carrierNote ?? null,
@@ -255,8 +193,11 @@ export class AppointmentsService {
               actorType: 'USER',
               actorUserId: user.id,
               action: 'CREATED',
-              toStatus: AppointmentStatus.CONFIRMED,
-              metadata: { channel: 'carrier-panel', autoConfirmed: true },
+              toStatus: status,
+              metadata: {
+                channel: 'carrier-panel',
+                autoConfirmed: status === AppointmentStatus.CONFIRMED,
+              },
             },
           },
         },
@@ -302,7 +243,7 @@ export class AppointmentsService {
     if (dto.startAt) {
       const yard = await this.yards.get(current.yardId);
       await this.assertCarrierEligible(
-        current.carrierCompanyId!,
+        current.carrierCompanyId,
         yard.timezone,
         new Date(dto.startAt),
       );
@@ -403,7 +344,7 @@ export class AppointmentsService {
 
   /** Lekka lista do kalendarza personelu – zakres dni w strefie placu domyślnego, bez paginacji. */
   async calendar(query: AppointmentCalendarQuery) {
-    const { timezone } = await this.yards.resolvePublic();
+    const { timezone } = await this.yards.resolveDefault();
     const items = await this.prisma.appointment.findMany({
       where: {
         startAt: { lt: localDayBounds(query.to, timezone).end },
@@ -423,7 +364,6 @@ export class AppointmentsService {
         endAt: true,
         vehicleCount: true,
         truckPlate: true,
-        companyName: true,
         carrierCompany: { select: { name: true } },
       },
     });
@@ -436,7 +376,7 @@ export class AppointmentsService {
       endAt: a.endAt.toISOString(),
       vehicleCount: a.vehicleCount,
       truckPlate: a.truckPlate,
-      company: a.carrierCompany?.name ?? a.companyName,
+      company: a.carrierCompany.name,
     }));
   }
 
@@ -462,7 +402,7 @@ export class AppointmentsService {
   /** Eksport CSV z tymi samymi filtrami co lista (bez paginacji, maks. 10 000 wierszy). */
   async exportCsv(query: AppointmentListQuery, actor: AuthUser, meta: RequestMeta) {
     const where = await this.listWhere(query);
-    const { timezone } = await this.yards.resolvePublic();
+    const { timezone } = await this.yards.resolveDefault();
     const rows = await this.prisma.appointment.findMany({
       where,
       orderBy: [{ [query.sort]: query.order }, { id: 'asc' }],
@@ -495,7 +435,7 @@ export class AppointmentsService {
         a.trailerPlate,
         a.documentNumber,
         a.vins.join(' '),
-        a.carrierCompany?.name ?? a.companyName,
+        a.carrierCompany.name,
         a.contactName,
         a.contactEmail,
         a.driverName,
@@ -515,7 +455,7 @@ export class AppointmentsService {
     };
     if (query.from || query.to) {
       // Zakres dni w strefie placu domyślnego (UI obsługuje na start jeden plac).
-      const { timezone } = await this.yards.resolvePublic();
+      const { timezone } = await this.yards.resolveDefault();
       where.startAt = {
         ...(query.from && { gte: localDayBounds(query.from, timezone).start }),
         ...(query.to && { lt: localDayBounds(query.to, timezone).end }),
@@ -541,18 +481,18 @@ export class AppointmentsService {
   }
 
   /**
-   * Wspólna ścieżka edycji (personel i gość). Gość: zmiany do przyjazdu, przełożenie tylko do
-   * `cancellationCutoffHours` przed startem i z regułami publicznymi (wyprzedzenie, horyzont);
-   * przełożenie potwierdzonej awizacji wraca do weryfikacji (decyzja Mateusza, E1).
+   * Wspólna ścieżka edycji (personel i przewoźnik). Przewoźnik: zmiany do przyjazdu, przełożenie
+   * tylko do `cancellationCutoffHours` przed startem i z regułami rezerwacji (wyprzedzenie,
+   * horyzont). Status się nie zmienia – chyba że plac wymaga zatwierdzenia: wtedy przełożenie
+   * potwierdzonej awizacji wraca do weryfikacji dyspozytora (`statusAfterReschedule`).
    */
   private async applyUpdate(
     id: string,
-    dto: UpdateAppointmentRequest | GuestUpdateAppointmentRequest | CarrierUpdateAppointmentRequest,
+    dto: UpdateAppointmentRequest | CarrierUpdateAppointmentRequest,
     actor: TransitionActor,
   ) {
-    const isGuest = actor.kind === 'GUEST';
-    // Samoobsługa (gość, przewoźnik): przełożenie do cutoffu i z regułami publicznymi.
-    const selfService = isGuest || actor.kind === 'CARRIER';
+    // Samoobsługa przewoźnika: przełożenie do cutoffu i z regułami rezerwacji.
+    const selfService = actor.kind === 'CARRIER';
     const existing = await this.get(id);
     const yard = await this.yards.get(existing.yardId);
     const newStart = dto.startAt ? new Date(dto.startAt) : existing.startAt;
@@ -598,10 +538,9 @@ export class AppointmentsService {
         if (!evaluation.ok) throw this.slotConflict(yard, evaluation);
         endAt = evaluation.end;
       }
-      const nextStatus =
-        isGuest && timingChanged && current.status === AppointmentStatus.CONFIRMED
-          ? AppointmentStatus.PENDING_VERIFICATION
-          : current.status;
+      const nextStatus = timingChanged
+        ? statusAfterReschedule(current.status, actor.kind, yard.requireDispatcherApproval)
+        : current.status;
 
       const staffDto = dto as UpdateAppointmentRequest;
       const data: Prisma.AppointmentUpdateInput = {
@@ -648,7 +587,6 @@ export class AppointmentsService {
         },
         include: { carrierCompany: COMPANY_SELECT },
       });
-      if (timingChanged) await this.manageTokens.extendAll(id, endAt, tx);
       await this.audit.log(
         {
           action: `${timingChanged ? 'appointment.rescheduled' : 'appointment.updated'}${selfService ? `_by_${actor.kind.toLowerCase()}` : ''}`,
@@ -691,7 +629,7 @@ export class AppointmentsService {
     return this.applyTransition(id, transition, staffActor(actor, meta), reason);
   }
 
-  /** Przejście maszyny stanów w transakcji (personel, przewoźnik, gość lub system). */
+  /** Przejście maszyny stanów w transakcji (personel, przewoźnik lub system). */
   async applyTransition(
     id: string,
     transition: Transition,
@@ -869,28 +807,14 @@ export class AppointmentsService {
     return this.transition(appointment.id, 'CHECK_IN', actor, meta);
   }
 
-  // ───────────────────────────── Link zarządzania (gość) ─────────────────────────────
-
-  /** Awizacja z placem dla tokenu z linku (404 nieznany, 410 wygasły). */
-  async getByManageToken(token: string) {
-    const id = await this.manageTokens.resolve(token);
-    return this.getWithYard(id);
-  }
-
-  async updateByGuest(token: string, dto: GuestUpdateAppointmentRequest, meta: RequestMeta) {
-    const id = await this.manageTokens.resolve(token);
-    await this.applyUpdate(id, dto, { kind: 'GUEST', userId: null, ip: meta.ip });
-    return this.getWithYard(id);
-  }
-
-  async cancelByGuest(token: string, meta: RequestMeta) {
-    const id = await this.manageTokens.resolve(token);
-    await this.applyTransition(id, 'CANCEL', { kind: 'GUEST', userId: null, ip: meta.ip });
-    return this.getWithYard(id);
-  }
-
-  private getWithYard(id: string) {
-    return this.prisma.appointment.findUniqueOrThrow({ where: { id }, include: { yard: true } });
+  /** Plik .ics awizacji przewoźnika („Dodaj do kalendarza” na stronie potwierdzenia i w panelu). */
+  async icsForCarrier(id: string, user: AuthUser) {
+    const appointment = await this.getForCarrier(id, user);
+    const yard = await this.yards.get(appointment.yardId);
+    return {
+      filename: `${appointment.referenceNumber}.ics`,
+      content: appointmentIcs(appointment, yard, this.clock.now()),
+    };
   }
 
   // ───────────────────────────── Notatki i historia ─────────────────────────────
@@ -958,7 +882,7 @@ const STATUS_LABEL: Record<AppointmentStatus, string> = {
   NO_SHOW: 'Nie przyjechał',
 };
 
-/** Do kiedy przewoźnik/gość może sam przełożyć lub anulować awizację. */
+/** Do kiedy przewoźnik może sam przełożyć lub anulować awizację. */
 export function changeCutoff(startAt: Date, yard: { cancellationCutoffHours: number }): Date {
   return new Date(startAt.getTime() - yard.cancellationCutoffHours * 3_600_000);
 }
@@ -975,7 +899,6 @@ function searchConditions(raw: string): Prisma.AppointmentWhereInput[] {
     { trailerPlate: { contains: compact } },
     { documentNumber: insensitive },
     { vins: { has: normalizeVin(q) } },
-    { companyName: insensitive },
     { contactName: insensitive },
     { carrierCompany: { name: insensitive } },
   ];

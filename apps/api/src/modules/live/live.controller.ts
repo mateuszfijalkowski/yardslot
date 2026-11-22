@@ -1,7 +1,7 @@
 import { Controller, type MessageEvent, Sse } from '@nestjs/common';
 import { ApiCookieAuth, ApiOperation, ApiProduces, ApiTags } from '@nestjs/swagger';
 import { interval, map, merge, type Observable, of } from 'rxjs';
-import { Public, Roles } from '../auth/decorators.js';
+import { Roles } from '../auth/decorators.js';
 import { type LiveMessage, LiveEventsService } from './live-events.service.js';
 
 /** Co ile sekund heartbeat – proxy i przeglądarki nie zamykają „cichego” połączenia. */
@@ -16,23 +16,23 @@ function toSse(source: Observable<LiveMessage>): Observable<MessageEvent> {
   );
 }
 
-/** Server-Sent Events: kanał publiczny (dostępność dni) i kanał personelu (zmiany awizacji). */
+/** Server-Sent Events: kanał dostępności dni (każdy zalogowany) i personelu (zmiany awizacji). */
 @ApiTags('live')
 @Controller()
 export class LiveController {
   constructor(private readonly live: LiveEventsService) {}
 
-  @Sse('public/events')
-  @Public()
+  @Sse('availability/events')
+  @ApiCookieAuth()
   @ApiOperation({
-    summary: 'SSE: zmiany dostępności (publiczne)',
+    summary: 'SSE: zmiany dostępności (każdy zalogowany)',
     description:
       'Zdarzenia `availability.changed { yardId, date }` (`date: null` = wszystkie dni), `ready` ' +
       'po połączeniu i `ping` co 25 s. Bez danych osobowych – klient odświeża dane przez REST.',
   })
   @ApiProduces('text/event-stream')
-  publicEvents(): Observable<MessageEvent> {
-    return toSse(this.live.stream('public'));
+  availabilityEvents(): Observable<MessageEvent> {
+    return toSse(this.live.stream('availability'));
   }
 
   @Sse('staff/events')

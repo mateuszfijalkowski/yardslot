@@ -19,7 +19,7 @@ export const MAINTENANCE_QUEUE_NAME = 'maintenance';
 export const MAINTENANCE_SCHEDULE = {
   'no-show-sweep': { every: 5 * 60_000 },
   'reminder-sweep': { every: 15 * 60_000 },
-  'anonymize-guests': { pattern: '0 3 * * *', tz: 'Europe/Warsaw' },
+  'anonymize-personal-data': { pattern: '0 3 * * *', tz: 'Europe/Warsaw' },
   'ocp-warnings': { pattern: '0 7 * * *', tz: 'Europe/Warsaw' },
 } as const;
 type MaintenanceJob = keyof typeof MAINTENANCE_SCHEDULE;
@@ -67,7 +67,7 @@ export class MaintenanceWorker implements OnApplicationBootstrap, OnApplicationS
         return this.maintenance.runNoShowSweep();
       case 'reminder-sweep':
         return this.maintenance.runReminderSweep();
-      case 'anonymize-guests':
+      case 'anonymize-personal-data':
         return this.maintenance.runAnonymization();
       case 'ocp-warnings':
         return this.maintenance.runOcpWarnings();

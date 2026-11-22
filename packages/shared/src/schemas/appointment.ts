@@ -6,7 +6,6 @@ import {
   AppointmentType,
 } from '../enums/index.js';
 import {
-  emailSchema,
   isoDateSchema,
   isoDateTimeSchema,
   optionalText,
@@ -71,37 +70,6 @@ export const appointmentDetailsShape = {
   carrierNote: optionalText(1000, 'Notatka'),
 };
 
-/** `POST /public/appointments` – rezerwacja gościa (bez konta). */
-export const createGuestAppointmentRequestSchema = z
-  .object({
-    ...appointmentDetailsShape,
-    /** Domyślnie główny plac (UI obsługuje na start jeden plac). */
-    yardId: uuidSchema.optional(),
-    contactName: requiredText(100, 'Imię i nazwisko'),
-    contactEmail: emailSchema,
-    companyName: requiredText(200, 'Nazwa firmy'),
-    /** Honeypot: pole ukryte w formularzu. Wypełnione = bot. */
-    website: z.string().max(200).optional(),
-  })
-  .superRefine(checkVinRules);
-export type CreateGuestAppointmentRequest = z.input<typeof createGuestAppointmentRequestSchema>;
-export type CreateGuestAppointment = z.output<typeof createGuestAppointmentRequestSchema>;
-
-export const createAppointmentResponseSchema = z.object({
-  id: uuidSchema,
-  referenceNumber: z.string(),
-  status: appointmentStatusSchema,
-  type: appointmentTypeSchema,
-  startAt: z.iso.datetime(),
-  endAt: z.iso.datetime(),
-  vehicleCount: z.number().int(),
-  checkInCode: z.string(),
-  /** Token linku zarządzania – zwracany tylko raz (w bazie jest wyłącznie jego hash). */
-  manageToken: z.string(),
-  manageTokenExpiresAt: z.iso.datetime(),
-});
-export type CreateAppointmentResponse = z.infer<typeof createAppointmentResponseSchema>;
-
 const personRefSchema = z.object({
   id: uuidSchema,
   firstName: z.string(),
@@ -126,8 +94,7 @@ export const appointmentResponseSchema = z.object({
   driverPhone: z.string().nullable(),
   contactName: z.string(),
   contactEmail: z.string(),
-  companyName: z.string().nullable(),
-  carrierCompany: z.object({ id: uuidSchema, name: z.string() }).nullable(),
+  carrierCompany: z.object({ id: uuidSchema, name: z.string() }),
   carrierNote: z.string().nullable(),
   arrivedLate: z.boolean(),
   checkedInAt: z.iso.datetime().nullable(),
@@ -165,7 +132,7 @@ export const appointmentListQuerySchema = paginationQuerySchema
     /** Dzień startu (w strefie placu), włącznie. */
     from: isoDateSchema.optional(),
     to: isoDateSchema.optional(),
-    /** Wyszukiwarka: nr ref., rejestracja, VIN, nr dokumentu, firma. */
+    /** Wyszukiwarka: nr ref., kod, rejestracja, VIN, nr dokumentu, firma, kontakt. */
     q: z.string().trim().max(100).optional(),
     sort: z.enum(APPOINTMENT_SORT_FIELDS).default('startAt'),
     order: z.enum(['asc', 'desc']).default('asc'),
@@ -199,63 +166,6 @@ export const updateAppointmentRequestSchema = z
     message: 'Brak zmian do zapisania.',
   });
 export type UpdateAppointmentRequest = z.infer<typeof updateAppointmentRequestSchema>;
-
-/**
- * `PATCH /public/appointments/manage/:token` (gość przez link z maila): uzupełnienie VIN-ów i danych
- * kierowcy (do przyjazdu) oraz przełożenie (do `cancellationCutoffHours` przed startem).
- * Przełożenie potwierdzonej awizacji wraca do weryfikacji dyspozytora.
- */
-export const guestUpdateAppointmentRequestSchema = z
-  .object({
-    startAt: isoDateTimeSchema.optional(),
-    vehicleCount: vehicleCountSchema.optional(),
-    vins: vinListSchema.optional(),
-    truckPlate: plateSchema.optional(),
-    trailerPlate: plateSchema.nullable().optional(),
-    driverName: requiredText(100, 'Imię i nazwisko kierowcy').nullable().optional(),
-    driverPhone: phoneSchema.nullable().optional(),
-  })
-  .refine((v) => Object.values(v).some((value) => value !== undefined), {
-    message: 'Brak zmian do zapisania.',
-  });
-export type GuestUpdateAppointmentRequest = z.infer<typeof guestUpdateAppointmentRequestSchema>;
-
-/** Widok awizacji przez link zarządzania – tylko dane tej awizacji, z uprawnieniami gościa. */
-export const manageAppointmentResponseSchema = z.object({
-  referenceNumber: z.string(),
-  status: appointmentStatusSchema,
-  type: appointmentTypeSchema,
-  startAt: z.iso.datetime(),
-  endAt: z.iso.datetime(),
-  vehicleCount: z.number().int(),
-  documentNumber: z.string(),
-  vins: z.array(z.string()),
-  truckPlate: z.string(),
-  trailerPlate: z.string().nullable(),
-  driverName: z.string().nullable(),
-  driverPhone: z.string().nullable(),
-  contactName: z.string(),
-  companyName: z.string().nullable(),
-  carrierNote: z.string().nullable(),
-  /** Kod wjazdu (QR) – tylko dla awizacji potwierdzonej. */
-  checkInCode: z.string().nullable(),
-  yard: z.object({
-    id: uuidSchema,
-    name: z.string(),
-    address: z.string(),
-    timezone: z.string(),
-    maxVehiclesPerAppointment: z.number().int(),
-  }),
-  permissions: z.object({
-    /** VIN-y, kierowca, rejestracje – do przyjazdu. */
-    canEditDetails: z.boolean(),
-    canReschedule: z.boolean(),
-    canCancel: z.boolean(),
-  }),
-  /** Do kiedy można przełożyć lub anulować awizację samodzielnie. */
-  changeCutoffAt: z.iso.datetime(),
-});
-export type ManageAppointmentResponse = z.infer<typeof manageAppointmentResponseSchema>;
 
 /**
  * `POST /appointments/:id/remove-vehicle` – laweta nie zabrała jednego auta (backlog B1).
@@ -325,8 +235,8 @@ export const appointmentCalendarItemSchema = z.object({
   endAt: z.iso.datetime(),
   vehicleCount: z.number().int(),
   truckPlate: z.string(),
-  /** Nazwa firmy: przewoźnik z kontem albo nazwa podana przez gościa. */
-  company: z.string().nullable(),
+  /** Nazwa firmy przewozowej. */
+  company: z.string(),
 });
 export type AppointmentCalendarItem = z.infer<typeof appointmentCalendarItemSchema>;
 export const appointmentCalendarResponseSchema = z.array(appointmentCalendarItemSchema);

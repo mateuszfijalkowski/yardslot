@@ -4,7 +4,7 @@ import { PrismaService } from '../src/modules/prisma/prisma.service.js';
 import { loginAs } from './auth-helpers.js';
 import { createTestApp } from './create-test-app.js';
 import { resetDatabase } from './db.js';
-import { at, createYard, localDay } from './fixtures.js';
+import { at, createCarrierCompany, createYard, localDay } from './fixtures.js';
 
 const VIN_A = '1M8GDM9AXKP042788';
 const VIN_B = '1HGCM82633A004352';
@@ -15,6 +15,7 @@ describe('Usunięcie auta z awizacji (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let yardId: string;
+  let companyId: string;
   let seq = 0;
 
   beforeAll(async () => {
@@ -25,6 +26,7 @@ describe('Usunięcie auta z awizacji (e2e)', () => {
   beforeEach(async () => {
     await resetDatabase(prisma);
     yardId = (await createYard(prisma)).id; // 20 min + 10 min/auto, siatka 15
+    companyId = (await createCarrierCompany(prisma)).id;
   });
 
   afterAll(async () => {
@@ -48,6 +50,7 @@ describe('Usunięcie auta z awizacji (e2e)', () => {
         truckPlate: 'PO12345',
         contactName: 'Anna Testowa',
         contactEmail: 'anna@example.com',
+        carrierCompanyId: companyId,
         checkInCode: `RMV${String(seq).padStart(5, '0')}`,
         ...data,
       },

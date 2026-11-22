@@ -19,7 +19,7 @@ export const ANONYMIZED_EMAIL = 'anonimizacja@example.com';
 
 /**
  * Zadania cykliczne (uruchamiane przez kolejkę `maintenance`, ale testowalne bezpośrednio):
- * no-show, sweeper przypomnień, anonimizacja danych gości (RODO), ostrzeżenia o wygasającym OCP.
+ * no-show, sweeper przypomnień, anonimizacja danych osobowych (RODO), ostrzeżenia o wygasającym OCP.
  * Każde zadanie jest idempotentne – ponowne uruchomienie nie zmienia już przetworzonych danych.
  */
 @Injectable()
@@ -99,46 +99,43 @@ export class MaintenanceService {
   }
 
   /**
-   * RODO: dane kontaktowe gości usuwane po `guestDataRetentionDays` od końca awizacji.
-   * Zostaje to, co potrzebne do statystyk (termin, typ, liczba aut, status), bez osób i linków.
+   * RODO: dane osobowe w awizacjach (osoba kontaktowa, kierowca, uwagi) usuwane po
+   * `personalDataRetentionDays` od końca awizacji. Zostaje to, co potrzebne do statystyk (termin,
+   * typ, liczba aut, status, firma), bez osób.
    */
   async runAnonymization(): Promise<number> {
     const now = this.clock.now();
     const yards = await this.prisma.yard.findMany({
-      select: { id: true, guestDataRetentionDays: true },
+      select: { id: true, personalDataRetentionDays: true },
     });
     let total = 0;
     for (const yard of yards) {
-      const before = new Date(now.getTime() - yard.guestDataRetentionDays * DAY);
+      const before = new Date(now.getTime() - yard.personalDataRetentionDays * DAY);
       const where = {
         yardId: yard.id,
-        carrierCompanyId: null,
         anonymizedAt: null,
         endAt: { lt: before },
       };
-      const [, result] = await this.prisma.$transaction([
-        this.prisma.manageToken.deleteMany({ where: { appointment: where } }),
-        this.prisma.appointment.updateMany({
-          where,
-          data: {
-            contactName: ANONYMIZED_NAME,
-            contactEmail: ANONYMIZED_EMAIL,
-            driverName: null,
-            driverPhone: null,
-            carrierNote: null,
-            anonymizedAt: now,
-          },
-        }),
-      ]);
+      const result = await this.prisma.appointment.updateMany({
+        where,
+        data: {
+          contactName: ANONYMIZED_NAME,
+          contactEmail: ANONYMIZED_EMAIL,
+          driverName: null,
+          driverPhone: null,
+          carrierNote: null,
+          anonymizedAt: now,
+        },
+      });
       total += result.count;
     }
     if (total > 0) {
       await this.audit.log({
-        action: 'gdpr.guests_anonymized',
+        action: 'gdpr.personal_data_anonymized',
         entityType: 'Appointment',
         metadata: { count: total },
       });
-      this.logger.log(`Zanonimizowano dane gości w awizacjach: ${total}`);
+      this.logger.log(`Zanonimizowano dane osobowe w awizacjach: ${total}`);
     }
     return total;
   }

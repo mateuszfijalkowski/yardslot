@@ -4,7 +4,7 @@ import { PrismaService } from '../src/modules/prisma/prisma.service.js';
 import { loginAs } from './auth-helpers.js';
 import { createTestApp } from './create-test-app.js';
 import { resetDatabase } from './db.js';
-import { at, createYard, localDay } from './fixtures.js';
+import { at, createCarrierCompany, createYard, localDay } from './fixtures.js';
 
 describe('Konfiguracja placu i dostępność (e2e)', () => {
   let app: NestExpressApplication;
@@ -157,8 +157,8 @@ describe('Konfiguracja placu i dostępność (e2e)', () => {
         .expect(200);
       expect(list.body.map((c: { id: string }) => c.id)).toEqual([created.body.id]);
 
-      const availability = await http()
-        .get('/api/v1/public/availability')
+      const availability = await admin.agent
+        .get('/api/v1/availability')
         .query({ from: day, to: day })
         .expect(200);
       expect(availability.body.days[0]).toEqual({ date: day, level: 'closed', freeSlotCount: 0 });
@@ -185,46 +185,63 @@ describe('Konfiguracja placu i dostępność (e2e)', () => {
     });
   });
 
-  describe('Endpointy publiczne', () => {
-    it('GET /public/yard nie ujawnia limitów wewnętrznych', async () => {
-      const res = await http().get('/api/v1/public/yard').expect(200);
+  describe('Kalendarz dostępności (tylko po zalogowaniu)', () => {
+    let carrier: Awaited<ReturnType<typeof loginAs>>;
+    beforeEach(async () => {
+      carrier = await loginAs(app, prisma, 'CARRIER');
+    });
+
+    it('bez logowania 401 (obłożenie placu nie jest publiczne)', async () => {
+      for (const url of [
+        '/api/v1/availability/yard',
+        '/api/v1/availability',
+        '/api/v1/availability/slots',
+      ]) {
+        await http().get(url).expect(401);
+      }
+    });
+
+    it('GET /availability/yard nie ujawnia limitów wewnętrznych', async () => {
+      const res = await carrier.agent.get('/api/v1/availability/yard').expect(200);
       expect(res.body).toMatchObject({
         id: yardId,
         name: 'Plac testowy',
         timezone: 'Europe/Warsaw',
+        requireDispatcherApproval: false,
       });
       expect(res.body).not.toHaveProperty('maxConcurrentTrucks');
       expect(res.body).not.toHaveProperty('rules');
     });
 
-    it('GET /public/availability zwraca poziom każdego dnia i limituje zakres', async () => {
+    it('GET /availability zwraca poziom każdego dnia i limituje zakres', async () => {
       const from = localDay(1);
       const to = localDay(7);
-      const res = await http()
-        .get('/api/v1/public/availability')
+      const res = await carrier.agent
+        .get('/api/v1/availability')
         .query({ from, to, vehicleCount: 2 })
         .expect(200);
       expect(res.body).toMatchObject({ yardId, vehicleCount: 2, durationMinutes: 45 });
       expect(res.body.days).toHaveLength(7);
       expect(res.body.days.every((d: { level: string }) => d.level === 'free')).toBe(true);
 
-      const tooWide = await http()
-        .get('/api/v1/public/availability')
+      const tooWide = await carrier.agent
+        .get('/api/v1/availability')
         .query({ from, to: localDay(80) })
         .expect(422);
       expect(tooWide.body.details[0].path).toBe('to');
       expect(
         (
-          await http()
-            .get('/api/v1/public/availability')
+          await carrier.agent
+            .get('/api/v1/availability')
             .query({ from: localDay(-40), to: localDay(-30) })
             .expect(200)
         ).body.days.every((d: { level: string }) => d.level === 'closed'),
       ).toBe(true);
     });
 
-    it('GET /public/availability/slots: siatka startów, zajętość, brak danych osobowych', async () => {
+    it('GET /availability/slots: siatka startów, zajętość, brak danych osobowych', async () => {
       const day = localDay(2);
+      const company = await createCarrierCompany(prisma, { name: 'Firma Obca' });
       // Dwie aktywne awizacje 10:00–11:00 wypełniają limit (2) w tym przedziale.
       for (let i = 0; i < 2; i++) {
         await prisma.appointment.create({
@@ -240,12 +257,13 @@ describe('Konfiguracja placu i dostępność (e2e)', () => {
             truckPlate: 'WX12345',
             contactName: 'Osoba Prywatna',
             contactEmail: 'prywatny@example.com',
+            carrierCompanyId: company.id,
             checkInCode: `CODE000${i}`,
           },
         });
       }
-      const res = await http()
-        .get('/api/v1/public/availability/slots')
+      const res = await carrier.agent
+        .get('/api/v1/availability/slots')
         .query({ date: day, vehicleCount: 1 })
         .expect(200);
       const starts = res.body.slots.map((s: { startAt: string }) => s.startAt);
@@ -254,7 +272,7 @@ describe('Konfiguracja placu i dostępność (e2e)', () => {
       expect(starts).not.toContain(at(day, '09:45').toISOString());
       expect(starts).not.toContain(at(day, '10:30').toISOString());
       expect(starts).toContain(at(day, '11:00').toISOString());
-      expect(JSON.stringify(res.body)).not.toMatch(/prywatny|Osoba|WX12345|YS-TEST/);
+      expect(JSON.stringify(res.body)).not.toMatch(/prywatny|Osoba|WX12345|YS-TEST|Firma Obca/);
     });
   });
 });

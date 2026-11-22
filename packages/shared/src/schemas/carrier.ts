@@ -129,8 +129,8 @@ export type TruckResponse = z.infer<typeof truckResponseSchema>;
 // ───────────────────────────── Awizacje przewoźnika ─────────────────────────────
 
 /**
- * `POST /carrier/appointments` – jak rezerwacja gościa, ale dane kontaktowe i firma z konta.
- * Firma aktywna z ważną umową i OCP → awizacja od razu potwierdzona.
+ * `POST /carrier/appointments` – dane kontaktowe i firma z konta. Firma aktywna z ważną umową
+ * i OCP → awizacja od razu potwierdzona (albo czeka na dyspozytora, gdy plac tego wymaga).
  */
 export const carrierAppointmentRequestSchema = z
   .object({ ...appointmentDetailsShape, yardId: uuidSchema.optional() })
@@ -142,7 +142,10 @@ export type CarrierAppointment = z.output<typeof carrierAppointmentRequestSchema
 export const carrierAppointmentListQuerySchema = appointmentListQuerySchema;
 export type CarrierAppointmentListQuery = z.infer<typeof carrierAppointmentListQuerySchema>;
 
-/** `PATCH /carrier/appointments/:id` – jak gość + uwagi; zmiana terminu nie zmienia statusu. */
+/**
+ * `PATCH /carrier/appointments/:id` – dane awizacji i przełożenie (do terminu zmian). Przełożenie
+ * zachowuje status, chyba że plac wymaga zatwierdzenia – wtedy wraca do weryfikacji.
+ */
 export const carrierUpdateAppointmentRequestSchema = z
   .object({
     startAt: appointmentDetailsShape.startAt.optional(),

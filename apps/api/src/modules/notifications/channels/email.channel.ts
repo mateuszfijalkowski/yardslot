@@ -7,7 +7,7 @@ import type { NotificationChannel } from './notification-channel.js';
 export function mailTemplateFor(event: AppointmentChangedEvent): AppointmentMailTemplate | null {
   switch (event.change) {
     case 'created':
-      // Gość → „przyjęte, czeka na weryfikację”; przewoźnik z ważną umową i OCP → od razu potwierdzenie.
+      // Plac wymaga zatwierdzenia → „przyjęte, czeka na weryfikację”; inaczej od razu potwierdzenie.
       return event.status === 'CONFIRMED' ? 'CONFIRMED' : 'RECEIVED';
     case 'approved':
       return 'CONFIRMED';

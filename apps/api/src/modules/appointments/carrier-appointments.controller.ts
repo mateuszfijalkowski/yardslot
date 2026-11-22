@@ -2,18 +2,22 @@ import {
   Body,
   Controller,
   Get,
+  Header,
   HttpCode,
   HttpStatus,
   Param,
   Patch,
   Post,
   Query,
+  Res,
 } from '@nestjs/common';
 import {
   ApiConflictResponse,
   ApiCookieAuth,
   ApiNotFoundResponse,
+  ApiOkResponse,
   ApiOperation,
+  ApiProduces,
   ApiSecurity,
   ApiTags,
 } from '@nestjs/swagger';
@@ -22,6 +26,7 @@ import {
   carrierAppointmentRequestSchema,
   carrierUpdateAppointmentRequestSchema,
 } from '@yardslot/shared';
+import type { Response } from 'express';
 import { createZodDto, ZodResponse } from 'nestjs-zod';
 import type { AuthUser, RequestMeta } from '../auth/auth.types.js';
 import { CurrentUser, ReqMeta, Roles } from '../auth/decorators.js';
@@ -44,7 +49,8 @@ const ONE = { type: AppointmentResponseDto, status: 200, description: 'Awizacja'
 
 /**
  * Awizacje przewoźnika z kontem – wyłącznie własnej firmy (obca awizacja → 404, ochrona IDOR).
- * Rezerwacja przy ważnej umowie i OCP jest od razu potwierdzona.
+ * Rezerwacja przy ważnej umowie i OCP jest od razu potwierdzona albo – gdy plac tego wymaga –
+ * czeka na zatwierdzenie dyspozytora. Jedyna droga rezerwacji (ADR 0015).
  */
 @ApiTags('carrier')
 @ApiCookieAuth()
@@ -74,10 +80,11 @@ export class CarrierAppointmentsController {
   @ApiOperation({
     summary: 'Nowa awizacja przewoźnika',
     description:
-      'Firma aktywna, umowa i OCP ważne w dniu awizacji → status `CONFIRMED` (mail z QR). ' +
-      'Inaczej 409 `CARRIER_NOT_ELIGIBLE` z powodami w `details.problems`.',
+      'Firma aktywna, umowa i OCP ważne w dniu awizacji → status `CONFIRMED` (mail z QR), a gdy ' +
+      'plac wymaga zatwierdzenia (`requireDispatcherApproval`) – `PENDING_VERIFICATION`. ' +
+      'Bez ważnych dokumentów 409 `CARRIER_NOT_ELIGIBLE` z powodami w `details.problems`.',
   })
-  @ZodResponse({ type: AppointmentResponseDto, status: 201, description: 'Potwierdzona awizacja' })
+  @ZodResponse({ type: AppointmentResponseDto, status: 201, description: 'Nowa awizacja' })
   @ApiConflictResponse({ description: 'Termin niedostępny albo firma bez ważnej umowy/OCP' })
   async create(
     @Body() dto: CarrierAppointmentRequestDto,
@@ -92,7 +99,8 @@ export class CarrierAppointmentsController {
     summary: 'Zmiana mojej awizacji',
     description:
       'VIN-y, kierowca, rejestracje, uwagi – do przyjazdu. Termin – do `cancellationCutoffHours` ' +
-      'przed startem; status się nie zmienia (przewoźnik zweryfikowany).',
+      'przed startem; status się nie zmienia, chyba że plac wymaga zatwierdzenia (wtedy ' +
+      'potwierdzona awizacja wraca do weryfikacji).',
   })
   @ZodResponse(ONE)
   async update(
@@ -102,6 +110,23 @@ export class CarrierAppointmentsController {
     @ReqMeta() meta: RequestMeta,
   ) {
     return toAppointmentResponse(await this.appointments.updateByCarrier(id, dto, user, meta));
+  }
+
+  @Get(':id/ics')
+  @Header('Content-Type', 'text/calendar; charset=utf-8')
+  @Header('Cache-Control', 'no-store')
+  @ApiOperation({ summary: 'Plik .ics mojej awizacji („Dodaj do kalendarza”)' })
+  @ApiProduces('text/calendar')
+  @ApiOkResponse({ description: 'Wydarzenie iCalendar (RFC 5545)' })
+  @ApiNotFoundResponse({ description: 'Brak awizacji lub awizacja innej firmy' })
+  async ics(
+    @Param() { id }: AppointmentIdParamDto,
+    @CurrentUser() user: AuthUser,
+    @Res({ passthrough: true }) res: Response,
+  ) {
+    const file = await this.appointments.icsForCarrier(id, user);
+    res.setHeader('Content-Disposition', `attachment; filename="${file.filename}"`);
+    return file.content;
   }
 
   @Post(':id/cancel')

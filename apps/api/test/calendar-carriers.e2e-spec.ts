@@ -4,12 +4,13 @@ import { PrismaService } from '../src/modules/prisma/prisma.service.js';
 import { loginAs } from './auth-helpers.js';
 import { createTestApp } from './create-test-app.js';
 import { resetDatabase } from './db.js';
-import { at, createYard, localDay } from './fixtures.js';
+import { at, createCarrierCompany, createYard, localDay } from './fixtures.js';
 
 describe('Kalendarz personelu i lista przewoźników (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let yardId: string;
+  let companyId: string;
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -19,6 +20,7 @@ describe('Kalendarz personelu i lista przewoźników (e2e)', () => {
   beforeEach(async () => {
     await resetDatabase(prisma);
     yardId = (await createYard(prisma)).id;
+    companyId = (await createCarrierCompany(prisma, { name: 'Fikcyjny Transport' })).id;
   });
 
   afterAll(async () => {
@@ -46,7 +48,7 @@ describe('Kalendarz personelu i lista przewoźników (e2e)', () => {
         truckPlate: 'WX12345',
         contactName: 'Jan Testowy',
         contactEmail: 'jan@example.com',
-        companyName: 'Fikcyjny Transport',
+        carrierCompanyId: companyId,
         checkInCode: `CAL${String(n).padStart(5, '0')}`,
         ...extra,
       },
@@ -109,6 +111,7 @@ describe('Kalendarz personelu i lista przewoźników (e2e)', () => {
     const gate = await loginAs(app, prisma, 'GATE');
     const res = await gate.agent.get('/api/v1/carriers').expect(200);
     expect(res.body).toEqual([
+      { id: companyId, name: 'Fikcyjny Transport', status: 'ACTIVE' },
       { id: expect.any(String), name: 'Przykładowy Transport', status: 'ACTIVE' },
     ]);
 

@@ -119,7 +119,7 @@ export class CsrfGuard implements CanActivate {
     if (skip) return true;
     const sessionId =
       req.user?.sessionId ?? this.auth.sessionIdFromRefreshToken(cookie(req, REFRESH_COOKIE));
-    if (!sessionId) return true; // brak sesji w ciasteczkach = brak czego chronić (np. logowanie, formularz gościa)
+    if (!sessionId) return true; // brak sesji w ciasteczkach = brak czego chronić (np. logowanie)
     const header = req.get(CSRF_HEADER);
     if (header && safeEqual(header, this.auth.csrfTokenFor(sessionId))) return true;
     throw new AppException(

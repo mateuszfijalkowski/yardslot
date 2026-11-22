@@ -41,7 +41,10 @@ export const yardRulesShape = {
   cancellationCutoffHours: z.number().int().min(0).max(168),
   lateToleranceMinutes: z.number().int().min(0).max(240),
   noShowAfterMinutes: z.number().int().min(0).max(1440),
-  guestDataRetentionDays: z.number().int().min(1).max(3650),
+  /** RODO: po ilu dniach od awizacji anonimizujemy dane osobowe (kierowca, kontakt, uwagi). */
+  personalDataRetentionDays: z.number().int().min(1).max(3650),
+  /** Awizacje przewoźników czekają na zatwierdzenie dyspozytora (zamiast auto-potwierdzenia). */
+  requireDispatcherApproval: z.boolean(),
 };
 
 export const yardRulesSchema = z
@@ -165,14 +168,14 @@ export const yardImpactResponseSchema = z.object({
       startAt: z.iso.datetime(),
       endAt: z.iso.datetime(),
       truckPlate: z.string(),
-      company: z.string().nullable(),
+      company: z.string(),
     }),
   ),
 });
 export type YardImpactResponse = z.infer<typeof yardImpactResponseSchema>;
 
-/** Publiczne informacje o placu – bez limitów wewnętrznych i danych personelu. */
-export const publicYardResponseSchema = z.object({
+/** Informacje o placu dla formularza rezerwacji – bez limitów wewnętrznych i danych personelu. */
+export const yardInfoResponseSchema = z.object({
   id: uuidSchema,
   name: z.string(),
   address: z.string(),
@@ -182,6 +185,8 @@ export const publicYardResponseSchema = z.object({
   bookingHorizonDays: z.number().int(),
   minLeadTimeHours: z.number().int(),
   cancellationCutoffHours: z.number().int(),
+  /** Nowa awizacja czeka na zatwierdzenie dyspozytora (komunikat w formularzu). */
+  requireDispatcherApproval: z.boolean(),
   operatingHours: z.array(operatingHoursDaySchema),
 });
-export type PublicYardResponse = z.infer<typeof publicYardResponseSchema>;
+export type YardInfoResponse = z.infer<typeof yardInfoResponseSchema>;

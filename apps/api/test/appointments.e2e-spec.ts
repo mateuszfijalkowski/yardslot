@@ -1,36 +1,23 @@
 import type { NestExpressApplication } from '@nestjs/platform-express';
 import request from 'supertest';
-import { sha256 } from '../src/common/security/tokens.js';
 import type { Prisma } from '../src/generated/prisma/client.js';
 import { PrismaService } from '../src/modules/prisma/prisma.service.js';
 import { loginAs } from './auth-helpers.js';
-
-type StaffSession = Awaited<ReturnType<typeof loginAs>>;
+import { bookAs, type CarrierSession, carrierSession } from './booking-helpers.js';
 import { createTestApp, TestClock } from './create-test-app.js';
 import { resetDatabase } from './db.js';
 import { at, createYard, localDay } from './fixtures.js';
 
+type StaffSession = Awaited<ReturnType<typeof loginAs>>;
+
 const VIN_A = '1M8GDM9AXKP042788';
 const VIN_B = '1HGCM82633A004352';
-
-function guestBody(startAt: Date, overrides: Record<string, unknown> = {}) {
-  return {
-    type: 'DELIVERY',
-    startAt: startAt.toISOString(),
-    vehicleCount: 1,
-    documentNumber: 'WZ/2026/00001',
-    truckPlate: 'WX 1234A',
-    contactName: 'Jan Testowy',
-    contactEmail: 'jan.testowy@example.com',
-    companyName: 'Fikcyjny Transport',
-    ...overrides,
-  };
-}
 
 describe('Awizacje (e2e)', () => {
   let app: NestExpressApplication;
   let prisma: PrismaService;
   let yardId: string;
+  let carrier: CarrierSession;
   const clock = new TestClock();
 
   beforeAll(async () => {
@@ -41,7 +28,10 @@ describe('Awizacje (e2e)', () => {
   beforeEach(async () => {
     clock.set(null);
     await resetDatabase(prisma);
-    yardId = (await createYard(prisma)).id;
+    // Plac wymaga zatwierdzenia – rezerwacje przewoźnika trafiają do weryfikacji dyspozytora
+    // (ścieżka zatwierdzania jest tu testowana; auto-potwierdzenie – carriers.e2e-spec.ts).
+    yardId = (await createYard(prisma, { requireDispatcherApproval: true })).id;
+    carrier = await carrierSession(app, prisma);
   });
 
   afterAll(async () => {
@@ -50,7 +40,7 @@ describe('Awizacje (e2e)', () => {
 
   const http = () => request(app.getHttpServer());
   const book = (startAt: Date, overrides: Record<string, unknown> = {}) =>
-    http().post('/api/v1/public/appointments').send(guestBody(startAt, overrides));
+    bookAs(carrier, startAt, overrides);
 
   /** Awizacja wstawiona bezpośrednio do bazy (scenariusze wjazdu, no-show itd.). */
   async function insertAppointment(
@@ -69,14 +59,15 @@ describe('Awizacje (e2e)', () => {
         truckPlate: 'PO55555',
         contactName: 'Anna Testowa',
         contactEmail: 'anna@example.com',
+        carrierCompanyId: carrier.company.id,
         checkInCode: `TST${String(n).padStart(5, '0')}`,
         ...data,
       },
     });
   }
 
-  describe('POST /public/appointments – rezerwacja gościa', () => {
-    it('tworzy zgłoszenie do weryfikacji; w bazie tylko hash tokenu linku', async () => {
+  describe('POST /carrier/appointments – rezerwacja (plac wymaga zatwierdzenia)', () => {
+    it('tworzy zgłoszenie do weryfikacji z kontaktem z konta i normalizacją danych', async () => {
       const start = at(localDay(2), '10:00');
       const res = await book(start, {
         type: 'PICKUP',
@@ -93,18 +84,24 @@ describe('Awizacje (e2e)', () => {
       });
       expect(res.body.referenceNumber).toMatch(/^YS-\d{4}-000001$/);
       expect(res.body.checkInCode).toMatch(/^[2-9A-HJKMNP-Z]{8}$/);
-      expect(res.body.manageToken).toMatch(/^[A-Za-z0-9_-]{43}$/);
+      expect(res.body).toMatchObject({
+        contactEmail: carrier.user.email,
+        carrierCompany: { id: carrier.company.id },
+      });
 
       const saved = await prisma.appointment.findUniqueOrThrow({
         where: { id: res.body.id },
-        include: { events: true, manageTokens: true },
+        include: { events: true },
       });
-      expect(saved.manageTokens.map((t) => t.tokenHash)).toEqual([sha256(res.body.manageToken)]);
-      expect(JSON.stringify(saved)).not.toContain(res.body.manageToken);
       expect(saved.vins).toEqual([VIN_A, VIN_B]);
       expect(saved.truckPlate).toBe('WX1234A');
       expect(saved.events).toMatchObject([
-        { action: 'CREATED', actorType: 'GUEST', toStatus: 'PENDING_VERIFICATION' },
+        {
+          action: 'CREATED',
+          actorType: 'USER',
+          actorUserId: carrier.user.id,
+          toStatus: 'PENDING_VERIFICATION',
+        },
       ]);
 
       const second = await book(at(localDay(2), '12:00')).expect(201);
@@ -168,17 +165,6 @@ describe('Awizacje (e2e)', () => {
         message: 'VIN musi mieć dokładnie 17 znaków.',
       });
       expect(await prisma.appointment.count()).toBe(0);
-    });
-
-    it('honeypot: wypełnione ukryte pole = odrzucenie bez zapisu', async () => {
-      const res = await book(at(localDay(2), '10:00'), {
-        website: 'http://spam.example.com',
-      }).expect(422);
-      expect(res.body.message).toBe('Nie udało się przyjąć zgłoszenia.');
-      expect(await prisma.appointment.count()).toBe(0);
-      expect(await prisma.auditLog.count({ where: { action: 'public.honeypot_triggered' } })).toBe(
-        1,
-      );
     });
   });
 
@@ -254,7 +240,7 @@ describe('Awizacje (e2e)', () => {
     it('RBAC: przewoźnik i anonim nie mają dostępu do panelu; brama nie zatwierdza', async () => {
       const { id } = await createPending();
       await http().get('/api/v1/appointments').expect(401);
-      const carrier = await loginAs(app, prisma, 'CARRIER');
+      await http().get('/api/v1/carrier/appointments').expect(401);
       await carrier.agent.get('/api/v1/appointments').expect(403);
       await carrier.agent.get(`/api/v1/appointments/${id}`).expect(403);
       await gate.agent.get(`/api/v1/appointments/${id}`).expect(200);

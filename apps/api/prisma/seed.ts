@@ -25,7 +25,7 @@ import {
   localTimeToInstant,
 } from '../src/modules/availability/domain/local-time.js';
 import { hashPassword } from '../src/common/security/password.js';
-import { formatReferenceNumber, generateToken, sha256 } from '../src/common/security/tokens.js';
+import { formatReferenceNumber } from '../src/common/security/tokens.js';
 import {
   type ActorType,
   type AppointmentAction,
@@ -36,7 +36,6 @@ import {
   type UserRole,
 } from '../src/generated/prisma/client.js';
 import {
-  emailLocalPart,
   faker,
   fakeCheckInCode,
   fakeDocumentNumber,
@@ -45,7 +44,6 @@ import {
   fakePlate,
   fakeVin,
   FICTIONAL_COMPANIES,
-  FICTIONAL_GUEST_COMPANIES,
   FICTIONAL_INSURERS,
   SEED,
 } from './seed/fake-data.js';
@@ -145,7 +143,9 @@ const yardRules = {
   cancellationCutoffHours: 2,
   lateToleranceMinutes: 30,
   noShowAfterMinutes: 60,
-  guestDataRetentionDays: 90,
+  personalDataRetentionDays: 90,
+  // Domyślnie auto-potwierdzanie zweryfikowanych przewoźników; admin może włączyć.
+  requireDispatcherApproval: false,
 };
 
 interface StaffUsers {
@@ -301,21 +301,23 @@ function buildAppointment(
   const eligible = companies.filter(
     (c) => c.eligibleNow || (isPast && c.name !== companies[7]?.name),
   );
-  // Przewoźnik z kontem jest potwierdzany automatycznie – PENDING/REJECTED mają tylko goście.
-  const asCarrier =
-    status !== 'PENDING_VERIFICATION' &&
-    status !== 'REJECTED' &&
-    faker.datatype.boolean({ probability: 0.55 });
-  const company = asCarrier ? faker.helpers.arrayElement(eligible) : null;
+  // Rezerwują tylko przewoźnicy z kontem (ADR 0015). Zgłoszenia oczekujące, odrzucone i część
+  // potwierdzonych pochodzą z okresów, gdy plac wymagał zatwierdzenia dyspozytora (reguła placu) –
+  // dzięki temu demo pokazuje też kolejkę weryfikacji.
+  const company = faker.helpers.arrayElement(eligible);
+  const viaApproval =
+    status === 'PENDING_VERIFICATION' ||
+    status === 'REJECTED' ||
+    faker.datatype.boolean({ probability: 0.35 });
 
   const createdAt = minDate(
     new Date(slot.start.getTime() - faker.number.int({ min: 3, max: 9 * 24 }) * HOUR),
     new Date(now.getTime() - faker.number.int({ min: 5, max: 600 }) * MINUTE),
   );
-  const driver = company ? faker.helpers.arrayElement(company.drivers) : null;
-  const truck = company ? faker.helpers.arrayElement(company.trucks) : null;
-  const guestName = faker.person.fullName();
-  const [guestFirst = 'jan', guestLast = 'kowalski'] = guestName.split(' ');
+  const driver = faker.datatype.boolean({ probability: 0.8 })
+    ? faker.helpers.arrayElement(company.drivers)
+    : null;
+  const truck = faker.helpers.arrayElement(company.trucks);
 
   const hasVins = type === 'PICKUP' || faker.datatype.boolean({ probability: 0.5 });
   const vins = hasVins
@@ -328,18 +330,16 @@ function buildAppointment(
   const event = (e: Omit<EventDraft, 'metadata' | 'reason'> & Partial<EventDraft>) =>
     events.push({ reason: null, metadata: {}, ...e, createdAt: minDate(e.createdAt, now) });
 
-  const actor = company
-    ? { actorType: 'USER' as const, actorUserId: company.userId }
-    : { actorType: 'GUEST' as const, actorUserId: null };
+  const actor = { actorType: 'USER' as const, actorUserId: company.userId };
   const dispatcher = () => faker.helpers.arrayElement(staff.dispatchers);
-  const initialStatus: AppointmentStatus = company ? 'CONFIRMED' : 'PENDING_VERIFICATION';
+  const initialStatus: AppointmentStatus = viaApproval ? 'PENDING_VERIFICATION' : 'CONFIRMED';
   event({ ...actor, action: 'CREATED', fromStatus: null, toStatus: initialStatus, createdAt });
 
   const approvedAt = new Date(
     createdAt.getTime() + faker.number.int({ min: 10, max: 240 }) * MINUTE,
   );
-  const needsApproval = !company && status !== 'PENDING_VERIFICATION' && status !== 'REJECTED';
-  const cancelledBeforeApproval = status === 'CANCELLED' && !company && faker.datatype.boolean();
+  const needsApproval = viaApproval && status !== 'PENDING_VERIFICATION' && status !== 'REJECTED';
+  const cancelledBeforeApproval = status === 'CANCELLED' && viaApproval && faker.datatype.boolean();
   if (needsApproval && !cancelledBeforeApproval) {
     event({
       actorType: 'USER',
@@ -450,18 +450,14 @@ function buildAppointment(
       vehicleCount,
       documentNumber: fakeDocumentNumber(type, slot.start.getUTCFullYear()),
       vins,
-      truckPlate: truck?.truckPlate ?? fakePlate(),
-      trailerPlate: truck ? truck.trailerPlate : faker.datatype.boolean() ? fakePlate() : null,
-      driverName: driver?.name ?? (faker.datatype.boolean({ probability: 0.7 }) ? guestName : null),
-      driverPhone:
-        driver?.phone ?? (faker.datatype.boolean({ probability: 0.7 }) ? fakePhone() : null),
-      contactName: company ? `Dział planowania – ${company.name}` : guestName,
-      contactEmail: company
-        ? `planowanie@przewoznik${companies.indexOf(company) + 1}.example.com`
-        : `${emailLocalPart(guestFirst, guestLast)}@example.com`,
-      companyName: company ? null : faker.helpers.arrayElement(FICTIONAL_GUEST_COMPANIES),
-      carrierCompanyId: company?.id ?? null,
-      createdByUserId: company?.userId ?? null,
+      truckPlate: truck.truckPlate,
+      trailerPlate: truck.trailerPlate,
+      driverName: driver?.name ?? null,
+      driverPhone: driver?.phone ?? null,
+      contactName: `Dział planowania – ${company.name}`,
+      contactEmail: `planowanie@przewoznik${companies.indexOf(company) + 1}.example.com`,
+      carrierCompanyId: company.id,
+      createdByUserId: company.userId,
       carrierNote: faker.datatype.boolean({ probability: 0.2 })
         ? 'Prośba o wjazd od strony bramy B (dane fikcyjne).'
         : null,
@@ -470,15 +466,6 @@ function buildAppointment(
       completedAt,
       cancelledAt,
       checkInCode: fakeCheckInCode(),
-      // Gość: link zarządzania (token losowy – w bazie tylko hash; demo nie zna jawnej wartości).
-      ...(!company && {
-        manageTokens: {
-          create: {
-            tokenHash: sha256(generateToken()),
-            expiresAt: new Date(slot.end.getTime() + 7 * DAY),
-          },
-        },
-      }),
       reminderSentAt:
         status !== 'PENDING_VERIFICATION' && slot.start.getTime() - DAY < now.getTime()
           ? new Date(slot.start.getTime() - DAY)

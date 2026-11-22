@@ -44,7 +44,7 @@ export class ReminderScheduler implements OnModuleInit, OnModuleDestroy {
     const jobId = reminderJobId(event.appointmentId);
     const reschedulable = ['created', 'approved', 'rescheduled'].includes(event.change);
     if (event.status !== 'CONFIRMED') {
-      // Anulowana, odrzucona, na placu, przełożona przez gościa (wraca do weryfikacji)…
+      // Anulowana, odrzucona, na placu, przełożona do ponownej weryfikacji…
       await this.queue.remove(jobId);
       return;
     }

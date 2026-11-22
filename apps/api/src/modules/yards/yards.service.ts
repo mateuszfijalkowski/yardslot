@@ -41,10 +41,10 @@ export class YardsService {
   }
 
   /**
-   * Plac dla endpointów publicznych: wskazany (aktywny) albo domyślny – najstarszy aktywny.
+   * Plac dla rezerwacji i list: wskazany (aktywny) albo domyślny – najstarszy aktywny.
    * Model obsługuje wiele placów, UI na start jeden.
    */
-  async resolvePublic(yardId?: string): Promise<YardWithHours> {
+  async resolveDefault(yardId?: string): Promise<YardWithHours> {
     const yard = await this.prisma.yard.findFirst({
       where: { isActive: true, ...(yardId ? { id: yardId } : {}) },
       include: { operatingHours: true },
@@ -187,7 +187,6 @@ export class YardsService {
           startAt: true,
           endAt: true,
           truckPlate: true,
-          companyName: true,
           carrierCompany: { select: { name: true } },
         },
       }),
@@ -201,7 +200,7 @@ export class YardsService {
         startAt: a.startAt.toISOString(),
         endAt: a.endAt.toISOString(),
         truckPlate: a.truckPlate,
-        company: a.carrierCompany?.name ?? a.companyName,
+        company: a.carrierCompany.name,
       })),
     };
   }

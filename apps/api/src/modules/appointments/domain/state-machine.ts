@@ -63,8 +63,8 @@ export const TRANSITIONS: Record<Transition, TransitionDefinition> = {
   },
 };
 
-/** Kto wykonuje akcję: personel, przewoźnik z kontem, gość (link z maila), system (cron). */
-export type ActorKind = 'STAFF' | 'CARRIER' | 'GUEST' | 'SYSTEM';
+/** Kto wykonuje akcję: personel, przewoźnik z kontem, system (cron). */
+export type ActorKind = 'STAFF' | 'CARRIER' | 'SYSTEM';
 
 export interface TransitionInput {
   appointment: { status: Status; startAt: Date };
@@ -119,7 +119,7 @@ export function planTransition(transition: Transition, input: TransitionInput): 
 
     case 'CANCEL': {
       if (actor === 'STAFF' && !reason) return { ok: false, error: 'REASON_REQUIRED' };
-      if (actor === 'CARRIER' || actor === 'GUEST') {
+      if (actor === 'CARRIER') {
         const cutoff = appointment.startAt.getTime() - rules.cancellationCutoffHours * 60 * MINUTE;
         if (now.getTime() > cutoff) return { ok: false, error: 'CANCELLATION_CUTOFF_PASSED' };
       }
@@ -159,11 +159,16 @@ export const EDITABLE_STATUSES: readonly Status[] = [
 ];
 
 /**
- * Status po przełożeniu terminu (decyzja z E1): gość przekładający potwierdzoną awizację wraca do
- * weryfikacji przez dyspozytora; zweryfikowany przewoźnik i personel zachowują status.
+ * Status po przełożeniu terminu: personel i przewoźnik zachowują status (decyzja z E1). Gdy plac
+ * wymaga zatwierdzenia dyspozytora (ADR 0015), przewoźnik przekładający potwierdzoną awizację
+ * wraca do weryfikacji – nowy termin też musi zatwierdzić dyspozytor.
  */
-export function statusAfterReschedule(current: Status, actor: ActorKind): Status {
-  if (actor === 'GUEST' && current === AppointmentStatus.CONFIRMED) {
+export function statusAfterReschedule(
+  current: Status,
+  actor: ActorKind,
+  requireDispatcherApproval: boolean,
+): Status {
+  if (requireDispatcherApproval && actor === 'CARRIER' && current === AppointmentStatus.CONFIRMED) {
     return AppointmentStatus.PENDING_VERIFICATION;
   }
   return current;

@@ -14,8 +14,8 @@ interface IcsAppointment {
 }
 
 /**
- * Plik .ics awizacji (załącznik maila i „Dodaj do kalendarza”). Celowo bez linku zarządzania:
- * kalendarze bywają współdzielone i synchronizowane, a link daje dostęp do edycji awizacji.
+ * Plik .ics awizacji (załącznik maila i „Dodaj do kalendarza”). Bez danych osobowych i linków –
+ * kalendarze bywają współdzielone i synchronizowane.
  */
 export function appointmentIcs(
   appointment: IcsAppointment,

@@ -6,11 +6,7 @@ import {
   appointmentListResponseSchema,
   appointmentNoteResponseSchema,
   appointmentResponseSchema,
-  createAppointmentResponseSchema,
-  createGuestAppointmentRequestSchema,
   createNoteRequestSchema,
-  guestUpdateAppointmentRequestSchema,
-  manageAppointmentResponseSchema,
   optionalReasonRequestSchema,
   reasonRequestSchema,
   removeVehicleRequestSchema,
@@ -20,10 +16,6 @@ import {
 import { createZodDto } from 'nestjs-zod';
 import { z } from 'zod';
 
-export class CreateGuestAppointmentRequestDto extends createZodDto(
-  createGuestAppointmentRequestSchema,
-) {}
-export class CreateAppointmentResponseDto extends createZodDto(createAppointmentResponseSchema) {}
 export class AppointmentResponseDto extends createZodDto(appointmentResponseSchema) {}
 export class AppointmentListQueryDto extends createZodDto(appointmentListQuerySchema) {}
 export class AppointmentListResponseDto extends createZodDto(appointmentListResponseSchema) {}
@@ -54,11 +46,4 @@ export class AppointmentCalendarResponseDto extends createZodDto(
   appointmentCalendarResponseSchema,
 ) {}
 
-export class GuestUpdateAppointmentRequestDto extends createZodDto(
-  guestUpdateAppointmentRequestSchema,
-) {}
-export class ManageAppointmentResponseDto extends createZodDto(manageAppointmentResponseSchema) {}
-export class ManageTokenParamDto extends createZodDto(
-  z.object({ token: z.string().min(1).max(100) }),
-) {}
 export class RemoveVehicleRequestDto extends createZodDto(removeVehicleRequestSchema) {}

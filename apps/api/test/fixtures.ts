@@ -16,6 +16,7 @@ export async function createYard(
     minLeadTimeHours: number;
     bookingHorizonDays: number;
     cancellationCutoffHours: number;
+    requireDispatcherApproval: boolean;
   }> = {},
 ) {
   return prisma.yard.create({

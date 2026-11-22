@@ -2,15 +2,22 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import http from 'node:http';
 import request from 'supertest';
 import { PrismaService } from '../src/modules/prisma/prisma.service.js';
-import { loginAs } from './auth-helpers.js';
+import { loginAs, type Session } from './auth-helpers.js';
+import { bookAs, type CarrierSession, carrierSession } from './booking-helpers.js';
 import { createTestApp } from './create-test-app.js';
 import { resetDatabase } from './db.js';
-import { at, createYard, localDay } from './fixtures.js';
+import { at, createCarrierCompany, createYard, localDay } from './fixtures.js';
 
 interface SseEvent {
   event: string;
   data: unknown;
 }
+
+/** Nagłówek Cookie z sesji testowej (EventSource w przeglądarce wysyła ciasteczka sam). */
+const cookieOf = (session: Session) =>
+  Object.values(session.cookies)
+    .map((c) => `${c.name}=${c.value}`)
+    .join('; ');
 
 /** Otwiera strumień SSE i zbiera zdarzenia (do zamknięcia przez `close()`). */
 function openSse(url: string, cookie?: string) {
@@ -45,6 +52,7 @@ describe('SSE, eksport CSV, log audytu (e2e)', () => {
   let prisma: PrismaService;
   let base: string;
   let yardId: string;
+  let carrier: CarrierSession;
 
   beforeAll(async () => {
     app = await createTestApp();
@@ -56,31 +64,23 @@ describe('SSE, eksport CSV, log audytu (e2e)', () => {
   beforeEach(async () => {
     await resetDatabase(prisma);
     yardId = (await createYard(prisma)).id;
+    carrier = await carrierSession(app, prisma);
   });
 
   afterAll(async () => {
     await app.close();
   });
 
-  const book = (startAt: Date, overrides: Record<string, unknown> = {}) =>
-    request(app.getHttpServer())
-      .post('/api/v1/public/appointments')
-      .send({
-        type: 'DELIVERY',
-        startAt: startAt.toISOString(),
-        vehicleCount: 1,
-        documentNumber: 'WZ/LIVE/1',
-        truckPlate: 'WX1234A',
-        contactName: 'Jan Testowy',
-        contactEmail: 'jan.testowy@example.com',
-        companyName: 'Fikcyjny Transport',
-        ...overrides,
-      })
-      .expect(201);
+  const book = (startAt: Date, session: CarrierSession = carrier) =>
+    bookAs(session, startAt, { documentNumber: 'WZ/LIVE/1' }).expect(201);
 
   describe('SSE', () => {
-    it('kanał publiczny: „ready”, potem zmiana dostępności dnia po rezerwacji – bez danych osobowych', async () => {
-      const sse = openSse(`${base}/api/v1/public/events`);
+    it('kanał dostępności: bez logowania 401; „ready”, potem zmiana dnia po rezerwacji – bez danych osobowych', async () => {
+      const anonymous = openSse(`${base}/api/v1/availability/events`);
+      await expect.poll(() => anonymous.status()).toBe(401);
+      anonymous.close();
+
+      const sse = openSse(`${base}/api/v1/availability/events`, cookieOf(carrier));
       try {
         await expect.poll(() => sse.events.map((e) => e.event)).toContain('ready');
         const day = localDay(3);
@@ -88,7 +88,7 @@ describe('SSE, eksport CSV, log audytu (e2e)', () => {
         await expect
           .poll(() => sse.events.find((e) => e.event === 'availability.changed')?.data)
           .toEqual({ yardId, date: day });
-        expect(JSON.stringify(sse.events)).not.toContain('jan.testowy');
+        expect(JSON.stringify(sse.events)).not.toContain(carrier.user.email);
       } finally {
         sse.close();
       }
@@ -99,11 +99,8 @@ describe('SSE, eksport CSV, log audytu (e2e)', () => {
       await expect.poll(() => anonymous.status()).toBe(401);
       anonymous.close();
 
-      const { cookies } = await loginAs(app, prisma, 'GATE');
-      const cookie = Object.values(cookies)
-        .map((c) => `${c.name}=${c.value}`)
-        .join('; ');
-      const sse = openSse(`${base}/api/v1/staff/events`, cookie);
+      const gate = await loginAs(app, prisma, 'GATE');
+      const sse = openSse(`${base}/api/v1/staff/events`, cookieOf(gate));
       try {
         await expect.poll(() => sse.events.map((e) => e.event)).toContain('ready');
         const created = await book(at(localDay(3), '11:00'));
@@ -116,7 +113,7 @@ describe('SSE, eksport CSV, log audytu (e2e)', () => {
     });
 
     it('nowa blokada → zmiana dostępności objętych dni', async () => {
-      const sse = openSse(`${base}/api/v1/public/events`);
+      const sse = openSse(`${base}/api/v1/availability/events`, cookieOf(carrier));
       try {
         await expect.poll(() => sse.events.length).toBeGreaterThan(0);
         const admin = await loginAs(app, prisma, 'ADMIN');
@@ -143,8 +140,14 @@ describe('SSE, eksport CSV, log audytu (e2e)', () => {
 
   describe('eksport CSV', () => {
     it('filtry jak w liście, BOM + średnik, neutralizacja formuł, wpis w audycie', async () => {
-      await book(at(localDay(3), '10:00'), { companyName: '=HYPERLINK("http://example.com")' });
-      await book(at(localDay(5), '10:00'), { companyName: 'Druga Firma' });
+      // Nazwa firmy z formułą – eksport nie może jej wykonać w arkuszu (CSV injection).
+      const formula = await carrierSession(
+        app,
+        prisma,
+        await createCarrierCompany(prisma, { name: '=HYPERLINK("http://example.com")' }),
+      );
+      await book(at(localDay(3), '10:00'), formula);
+      await book(at(localDay(5), '10:00'));
       const dispatcher = await loginAs(app, prisma, 'DISPATCHER');
 
       const res = await dispatcher.agent
@@ -159,7 +162,7 @@ describe('SSE, eksport CSV, log audytu (e2e)', () => {
       );
       expect(lines).toHaveLength(2); // nagłówek + 1 awizacja z filtra dat
       expect(lines[1]).toContain(`"'=HYPERLINK(""http://example.com"")"`);
-      expect(lines[1]).toContain('Do weryfikacji;Dostawa');
+      expect(lines[1]).toContain('Potwierdzona;Dostawa');
 
       const audit = await prisma.auditLog.findFirst({ where: { action: 'appointment.exported' } });
       expect(audit?.metadata).toMatchObject({ count: 1 });

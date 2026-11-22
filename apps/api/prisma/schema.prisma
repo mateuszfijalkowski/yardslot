@@ -48,7 +48,6 @@ enum AppointmentStatus {
 
 /// Kto wykonał akcję na awizacji.
 enum ActorType {
-  GUEST
   USER
   SYSTEM
 }
@@ -196,8 +195,10 @@ model Yard {
   cancellationCutoffHours   Int
   lateToleranceMinutes      Int
   noShowAfterMinutes        Int
-  /// RODO: po ilu dniach od awizacji anonimizujemy dane kontaktowe gościa.
-  guestDataRetentionDays    Int      @default(90)
+  /// RODO: po ilu dniach od awizacji anonimizujemy dane osobowe (kierowca, kontakt, uwagi).
+  personalDataRetentionDays Int      @default(90)
+  /// Awizacje przewoźników czekają na zatwierdzenie dyspozytora (zamiast auto-potwierdzenia).
+  requireDispatcherApproval Boolean  @default(false)
   createdAt                 DateTime @default(now()) @db.Timestamptz(3)
   updatedAt                 DateTime @updatedAt @db.Timestamptz(3)
 
@@ -256,11 +257,11 @@ model Appointment {
   trailerPlate     String?
   driverName       String?
   driverPhone      String?
+  /// Osoba z konta przewoźnika, która zarezerwowała (adresat maili) – kopia na chwilę rezerwacji.
   contactName      String
   contactEmail     String
-  /// Gość podaje nazwę firmy tekstem; przewoźnik z kontem ma `carrierCompanyId`.
-  companyName      String?
-  carrierCompanyId String?           @db.Uuid
+  /// Rezerwują tylko przewoźnicy z kontem (ADR 0015).
+  carrierCompanyId String            @db.Uuid
   createdByUserId  String?           @db.Uuid
   carrierNote      String?
   arrivedLate      Boolean           @default(false)
@@ -277,11 +278,10 @@ model Appointment {
   updatedAt        DateTime          @updatedAt @db.Timestamptz(3)
 
   yard           Yard               @relation(fields: [yardId], references: [id], onDelete: Restrict)
-  carrierCompany CarrierCompany?    @relation(fields: [carrierCompanyId], references: [id], onDelete: Restrict)
+  carrierCompany CarrierCompany     @relation(fields: [carrierCompanyId], references: [id], onDelete: Restrict)
   createdBy      User?              @relation("AppointmentCreatedBy", fields: [createdByUserId], references: [id], onDelete: SetNull)
   notes          AppointmentNote[]
   events         AppointmentEvent[]
-  manageTokens   ManageToken[]
 
   @@index([yardId, startAt])
   @@index([status])
@@ -291,21 +291,6 @@ model Appointment {
 model ReferenceCounter {
   year      Int @id
   lastValue Int @default(0)
-}
-
-/// Link zarządzania dla gościa: każdy mail z linkiem dostaje własny token (32 losowe bajty).
-/// W bazie tylko SHA-256 – token jest generowany w chwili wysyłki maila i nie trafia do kolejki.
-model ManageToken {
-  id            String    @id @default(uuid(7)) @db.Uuid
-  appointmentId String    @db.Uuid
-  tokenHash     String    @unique
-  expiresAt     DateTime  @db.Timestamptz(3)
-  createdAt     DateTime  @default(now()) @db.Timestamptz(3)
-  lastUsedAt    DateTime? @db.Timestamptz(3)
-
-  appointment Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
-
-  @@index([appointmentId])
 }
 
 model AppointmentNote {
