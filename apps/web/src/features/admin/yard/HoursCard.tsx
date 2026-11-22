@@ -14,7 +14,7 @@ import { pl } from '../../../i18n/pl';
 import styles from '../Admin.module.scss';
 
 const t = pl.admin;
-const DAY_NAMES = pl.publicCalendar.weekdaysShort;
+const DAY_NAMES = pl.availability.weekdaysShort;
 
 /** Godziny pracy na cały tydzień – jedno okno na dzień (decyzja z E1). */
 export function HoursCard({ yard }: { yard: YardResponse }) {
@@ -57,7 +57,7 @@ export function HoursCard({ yard }: { yard: YardResponse }) {
         <thead>
           <tr>
             <th scope="col">
-              <span className="visually-hidden">{pl.publicCalendar.hours}</span>
+              <span className="visually-hidden">{pl.availability.hours}</span>
             </th>
             <th scope="col">{t.opensAt}</th>
             <th scope="col">{t.closesAt}</th>

@@ -22,71 +22,89 @@ const STAFF_ROLES = new Set(['DISPATCHER', 'GATE', 'ADMIN']);
 
 export type LiveStatus = 'connecting' | 'live' | 'offline';
 
+type Listeners = Record<string, (event: MessageEvent<string>) => void>;
+
 /**
- * Odświeżanie na żywo (SSE): kanał publiczny – zmiana dostępności dnia unieważnia
- * kalendarz i listy godzin; kanał personelu – zmiany awizacji unieważniają listy i szczegóły.
- * Przeglądarka sama wznawia zerwane połączenie; po 401 (wygasła sesja) – odświeżenie sesji
- * i ponowne połączenie z rosnącym odstępem. Zwraca stan kanału personelu (wskaźnik w nagłówku).
+ * Kanał SSE z uwierzytelnieniem ciasteczkiem. Przeglądarka sama wznawia zerwane połączenie;
+ * gdy serwer je zamknie (np. 401 po wygaśnięciu access tokenu – `EventSource` nie pokazuje kodu),
+ * odświeżamy sesję i łączymy się ponownie z rosnącym odstępem. Zwraca funkcję zamykającą.
+ */
+function openChannel(path: string, listeners: Listeners, onStatus: (s: LiveStatus) => void) {
+  let source: EventSource | null = null;
+  let retry: ReturnType<typeof setTimeout> | null = null;
+  let attempt = 0;
+  let disposed = false;
+
+  const connect = () => {
+    source = new EventSource(`${API_BASE}${path}`, { withCredentials: true });
+    source.addEventListener('ready', () => {
+      attempt = 0;
+      onStatus('live');
+    });
+    for (const [type, listener] of Object.entries(listeners)) {
+      source.addEventListener(type, listener as EventListener);
+    }
+    source.onerror = () => {
+      onStatus('offline');
+      // Zerwane połączenie – przeglądarka wznowi je sama.
+      if (!source || source.readyState !== EventSource.CLOSED) return;
+      source.close();
+      const delay = Math.min(30_000, 1_000 * 2 ** attempt++);
+      retry = setTimeout(() => {
+        void refreshSession().finally(() => {
+          if (!disposed) connect();
+        });
+      }, delay);
+    };
+  };
+  connect();
+  return () => {
+    disposed = true;
+    if (retry) clearTimeout(retry);
+    source?.close();
+  };
+}
+
+/**
+ * Odświeżanie na żywo (SSE, ADR 0013) – tylko po zalogowaniu (ADR 0015):
+ * kanał dostępności (każda rola) – zmiana dnia unieważnia kalendarz i listy godzin;
+ * kanał personelu – zmiany awizacji unieważniają listy i szczegóły. Zwraca stan kanału
+ * personelu (wskaźnik w nagłówku); dla przewoźnika `null`.
  */
 export function useLiveUpdates(user: CurrentUser | null | undefined): LiveStatus | null {
   const qc = useQueryClient();
   const [staffStatus, setStaffStatus] = useState<LiveStatus>('connecting');
-  const isStaff = !!user && STAFF_ROLES.has(user.role) && !user.mustChangePassword;
+  const signedIn = !!user && !user.mustChangePassword;
+  const isStaff = signedIn && STAFF_ROLES.has(user.role);
   const invalidateRef = useRef<ReturnType<typeof batched> | null>(null);
   invalidateRef.current ??= batched(qc);
 
   useEffect(() => {
-    if (typeof EventSource === 'undefined') return;
+    if (!signedIn || typeof EventSource === 'undefined') return;
     const invalidate = invalidateRef.current!;
-    const source = new EventSource(`${API_BASE}/public/events`);
-    source.addEventListener('availability.changed', (event) => {
-      const { date } = JSON.parse((event as MessageEvent<string>).data) as { date: string | null };
-      invalidate(['public', 'availability']);
-      invalidate(date ? ['public', 'slots', date] : ['public', 'slots']);
-      invalidate(['public', 'manage']);
-    });
-    return () => source.close();
-  }, []);
+    return openChannel(
+      '/availability/events',
+      {
+        'availability.changed': (event) => {
+          const { date } = JSON.parse(event.data) as { date: string | null };
+          invalidate(['availability', 'days']);
+          invalidate(date ? ['availability', 'slots', date] : ['availability', 'slots']);
+          // Przewoźnik: zmiana dostępności bywa skutkiem decyzji dyspozytora o jego awizacji.
+          invalidate(['appointments', 'carrier']);
+        },
+      },
+      () => undefined,
+    );
+  }, [signedIn]);
 
   useEffect(() => {
     if (!isStaff || typeof EventSource === 'undefined') return;
     const invalidate = invalidateRef.current!;
-    let source: EventSource | null = null;
-    let retry: ReturnType<typeof setTimeout> | null = null;
-    let attempt = 0;
-    let disposed = false;
-
-    const connect = () => {
-      setStaffStatus((s) => (s === 'live' ? s : 'connecting'));
-      source = new EventSource(`${API_BASE}/staff/events`, { withCredentials: true });
-      source.addEventListener('ready', () => {
-        attempt = 0;
-        setStaffStatus('live');
-      });
-      source.addEventListener('appointment.changed', () => invalidate(['appointments']));
-      source.onerror = () => {
-        if (!source || source.readyState !== EventSource.CLOSED) {
-          // Zerwane połączenie – przeglądarka wznowi je sama.
-          setStaffStatus('offline');
-          return;
-        }
-        // Zamknięte przez serwer (np. 401 po wygaśnięciu access tokenu): odśwież sesję i połącz ponownie.
-        setStaffStatus('offline');
-        source.close();
-        const delay = Math.min(30_000, 1_000 * 2 ** attempt++);
-        retry = setTimeout(() => {
-          void refreshSession().finally(() => {
-            if (!disposed) connect();
-          });
-        }, delay);
-      };
-    };
-    connect();
-    return () => {
-      disposed = true;
-      if (retry) clearTimeout(retry);
-      source?.close();
-    };
+    return openChannel(
+      '/staff/events',
+      { 'appointment.changed': () => invalidate(['appointments']) },
+      setStaffStatus,
+    );
   }, [isStaff]);
 
   return isStaff ? staffStatus : null;

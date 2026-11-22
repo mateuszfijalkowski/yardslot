@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { useAppointmentAction, useAppointmentList, usePublicYard } from '../../api/queries';
+import { useAppointmentAction, useAppointmentList, useYardInfo } from '../../api/queries';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Badge } from '../../components/ui/Badge';
 import { Button } from '../../components/ui/Button';
@@ -15,9 +15,9 @@ import styles from './Panel.module.scss';
 const t = pl.dispatcher;
 const a = pl.appointment;
 
-/** Kolejka zgłoszeń gości do weryfikacji – od najbliższego terminu; szybkie zatwierdzenie/odrzucenie. */
+/** Kolejka awizacji do zatwierdzenia (gdy plac tego wymaga) – od najbliższego terminu; szybkie zatwierdzenie/odrzucenie. */
 export function QueuePage() {
-  const yard = usePublicYard();
+  const yard = useYardInfo();
   const tz = yard.data?.timezone;
   const toast = useToast();
   const { open } = useOpenAppointment();
@@ -85,7 +85,7 @@ export function QueuePage() {
                 </Badge>
                 <span>{pl.format.vehicles(item.vehicleCount)}</span>
                 <span className={styles.ref}>{item.truckPlate}</span>
-                <span>{item.companyName ?? item.carrierCompany?.name}</span>
+                <span>{item.carrierCompany.name}</span>
               </div>
               <div className={styles.queueActions}>
                 <Button

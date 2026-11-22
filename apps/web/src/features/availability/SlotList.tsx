@@ -38,10 +38,10 @@ export function SlotList({ query, timezone, onPick, selected, band }: SlotListPr
     <div className={styles.wrap}>
       <div className={styles.summary}>
         <OccupancyBadge level={level} />
-        <span>{pl.publicCalendar.slotsCount(slots.length)}</span>
+        <span>{pl.availability.slotsCount(slots.length)}</span>
       </div>
       {slots.length === 0 ? (
-        <p className={styles.empty}>{pl.publicCalendar.noSlots}</p>
+        <p className={styles.empty}>{pl.availability.noSlots}</p>
       ) : (
         <ul className={styles.grid}>
           {slots.map((slot) => {
@@ -52,7 +52,7 @@ export function SlotList({ query, timezone, onPick, selected, band }: SlotListPr
                 <Button
                   variant={isSelected ? 'primary' : 'secondary'}
                   fullWidth
-                  aria-label={pl.publicCalendar.slotLabel(time)}
+                  aria-label={pl.availability.slotLabel(time)}
                   aria-pressed={selected !== undefined ? isSelected : undefined}
                   onClick={() => onPick(slot.startAt)}
                 >

@@ -5,7 +5,7 @@ import {
 } from '@yardslot/shared';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { useCarrierAppointments, usePublicYard } from '../../api/queries';
+import { useCarrierAppointments, useYardInfo } from '../../api/queries';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Badge, StatusBadge } from '../../components/ui/Badge';
 import { LinkButton } from '../../components/ui/Button';
@@ -25,7 +25,7 @@ const PAGE_SIZE = 20;
 /** Moje awizacje: filtry w URL (status, zakres dni, wyszukiwarka), sortowanie, paginacja. */
 export function CarrierAppointmentsPage() {
   const [params, setParams] = useSearchParams();
-  const yard = usePublicYard();
+  const yard = useYardInfo();
   const tz = yard.data?.timezone;
   const status = params.get('status') as AppointmentStatus | null;
   const q = params.get('q') ?? '';
@@ -104,7 +104,7 @@ export function CarrierAppointmentsPage() {
         title={t.tabs.appointments}
         description={t.appointmentsLead}
         actions={
-          <LinkButton to="/" variant="primary" iconStart="plus">
+          <LinkButton to="/rezerwacja" variant="primary" iconStart="plus">
             {t.newAppointment}
           </LinkButton>
         }

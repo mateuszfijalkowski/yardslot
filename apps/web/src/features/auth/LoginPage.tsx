@@ -2,7 +2,7 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import { loginRequestSchema } from '@yardslot/shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { Link, Navigate, useNavigate, useSearchParams } from 'react-router';
+import { Navigate, useNavigate, useSearchParams } from 'react-router';
 import type { z } from 'zod';
 import { useLogin, useMe } from '../../api/queries';
 import { homeFor } from '../../app/navigation';
@@ -80,9 +80,7 @@ export function LoginPage() {
           </Button>
         </form>
       </Card>
-      <p className={styles.hint}>
-        {pl.login.guestHint} <Link to="/">{pl.nav.home}</Link>
-      </p>
+      <p className={styles.hint}>{pl.login.noAccount}</p>
     </div>
   );
 }

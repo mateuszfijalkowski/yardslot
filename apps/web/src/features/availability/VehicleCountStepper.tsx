@@ -19,14 +19,14 @@ export function VehicleCountStepper({ value, max, onChange, inline }: VehicleCou
   return (
     <div className={cx(styles.stepper, inline && styles.inline)}>
       <label htmlFor={id} className={styles.label}>
-        {pl.publicCalendar.vehicleCount}
+        {pl.availability.vehicleCount}
       </label>
       <div className={styles.row}>
         <IconButton
           icon="chevronLeft"
           variant="secondary"
           size={inline ? 'sm' : 'md'}
-          label={pl.publicCalendar.decrease}
+          label={pl.availability.decrease}
           disabled={value <= 1}
           onClick={() => onChange(clamp(value - 1))}
         />
@@ -44,7 +44,7 @@ export function VehicleCountStepper({ value, max, onChange, inline }: VehicleCou
           icon="chevronRight"
           variant="secondary"
           size={inline ? 'sm' : 'md'}
-          label={pl.publicCalendar.increase}
+          label={pl.availability.increase}
           disabled={value >= max}
           onClick={() => onChange(clamp(value + 1))}
         />

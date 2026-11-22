@@ -30,15 +30,10 @@ import {
   type ChangePasswordRequest,
   type ClosureRequest,
   closureResponseSchema,
-  createAppointmentResponseSchema,
-  type CreateGuestAppointmentRequest,
   type CreateUserRequest,
   type CurrentUser,
   currentUserSchema,
-  type GuestUpdateAppointmentRequest,
   type LoginRequest,
-  manageAppointmentResponseSchema,
-  publicYardResponseSchema,
   slotsResponseSchema,
   temporaryPasswordResponseSchema,
   type UpdateAppointmentRequest,
@@ -46,6 +41,7 @@ import {
   type UpdateUserRequest,
   type UpdateYardRequest,
   yardImpactResponseSchema,
+  yardInfoResponseSchema,
   yardResponseSchema,
 } from '@yardslot/shared';
 import { z } from 'zod';
@@ -54,10 +50,11 @@ import { api, ApiError, readCookie } from './client';
 /** Klucze zapytań – prefiksy pozwalają unieważniać całe grupy (np. wszystko o awizacjach). */
 export const keys = {
   me: ['auth', 'me'] as const,
-  publicYard: ['public', 'yard'] as const,
+  yardInfo: ['availability', 'yard'] as const,
   availability: (from: string, to: string, vehicleCount: number) =>
-    ['public', 'availability', from, to, vehicleCount] as const,
-  slots: (date: string, vehicleCount: number) => ['public', 'slots', date, vehicleCount] as const,
+    ['availability', 'days', from, to, vehicleCount] as const,
+  slots: (date: string, vehicleCount: number) =>
+    ['availability', 'slots', date, vehicleCount] as const,
   appointments: ['appointments'] as const,
   appointmentList: (query: Partial<AppointmentListQuery>) =>
     ['appointments', 'list', query] as const,
@@ -71,12 +68,12 @@ export const keys = {
 
 // ───────────────────────────── Uwierzytelnianie ─────────────────────────────
 
-/** Zalogowany użytkownik albo `null` (gość). */
+/** Zalogowany użytkownik albo `null` (niezalogowany). */
 export function useMe() {
   return useQuery({
     queryKey: keys.me,
     queryFn: async () => {
-      // Gość (brak ciasteczka sesji) – bez zapytania do API.
+      // Brak ciasteczka sesji – bez zapytania do API.
       if (!readCookie('ys_csrf')) return null;
       try {
         return await api('/auth/me', { schema: currentUserSchema, retryOn401: true });
@@ -125,12 +122,13 @@ export function useChangePassword() {
   });
 }
 
-// ───────────────────────────── Publiczne ─────────────────────────────
+// ───────────────────────────── Dostępność (po zalogowaniu) ─────────────────────────────
 
-export function usePublicYard() {
+/** Plac: strefa czasowa, godziny pracy, reguły rezerwacji widoczne dla użytkownika. */
+export function useYardInfo() {
   return useQuery({
-    queryKey: keys.publicYard,
-    queryFn: () => api('/public/yard', { schema: publicYardResponseSchema }),
+    queryKey: keys.yardInfo,
+    queryFn: () => api('/availability/yard', { schema: yardInfoResponseSchema }),
     staleTime: 10 * 60_000,
   });
 }
@@ -139,7 +137,7 @@ export function useAvailability(from: string, to: string, vehicleCount: number, 
   return useQuery({
     queryKey: keys.availability(from, to, vehicleCount),
     queryFn: () =>
-      api('/public/availability', {
+      api('/availability', {
         query: { from, to, vehicleCount },
         schema: availabilityResponseSchema,
       }),
@@ -152,7 +150,7 @@ export function useAvailability(from: string, to: string, vehicleCount: number, 
 const slotsQuery = (date: string, vehicleCount: number) => ({
   queryKey: keys.slots(date, vehicleCount),
   queryFn: () =>
-    api('/public/availability/slots', {
+    api('/availability/slots', {
       query: { date, vehicleCount },
       schema: slotsResponseSchema,
     }),
@@ -160,8 +158,8 @@ const slotsQuery = (date: string, vehicleCount: number) => ({
 });
 
 /**
- * Wolne godziny dnia. `refetchInterval` – podgląd „na żywo”, dopóki nie ma SSE (E4):
- * formularz zauważy, że wybrany termin właśnie zajęto.
+ * Wolne godziny dnia. `refetchInterval` – zapas obok SSE: formularz zauważy, że wybrany termin
+ * właśnie zajęto, nawet gdy połączenie na żywo jest zerwane.
  */
 export function useSlots(
   date: string | null,
@@ -178,19 +176,6 @@ export function useSlots(
 /** Wolne godziny kilku dni naraz (widok tygodnia). */
 export function useSlotsForDays(dates: readonly string[], vehicleCount: number) {
   return useQueries({ queries: dates.map((date) => slotsQuery(date, vehicleCount)) });
-}
-
-export function useCreateGuestAppointment() {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: CreateGuestAppointmentRequest) =>
-      api('/public/appointments', {
-        method: 'POST',
-        body,
-        schema: createAppointmentResponseSchema,
-      }),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['public'] }),
-  });
 }
 
 // ───────────────────────────── Personel ─────────────────────────────
@@ -270,7 +255,7 @@ export function useAppointmentAction() {
       }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: keys.appointments });
-      await qc.invalidateQueries({ queryKey: ['public'] });
+      await qc.invalidateQueries({ queryKey: ['availability'] });
     },
   });
 }
@@ -282,7 +267,7 @@ export function useUpdateAppointment() {
       api(`/appointments/${id}`, { method: 'PATCH', body, schema: appointmentResponseSchema }),
     onSettled: async () => {
       await qc.invalidateQueries({ queryKey: keys.appointments });
-      await qc.invalidateQueries({ queryKey: ['public'] });
+      await qc.invalidateQueries({ queryKey: ['availability'] });
     },
   });
 }
@@ -299,48 +284,6 @@ export function useAddNote() {
     onSuccess: (_note, { id }) => qc.invalidateQueries({ queryKey: keys.notes(id) }),
   });
 }
-
-// ───────────────────────────── Link zarządzania (gość) ─────────────────────────────
-
-const manageKey = (token: string) => ['public', 'manage', token] as const;
-
-export function useManageAppointment(token: string) {
-  return useQuery({
-    queryKey: manageKey(token),
-    queryFn: () =>
-      api(`/public/appointments/manage/${token}`, { schema: manageAppointmentResponseSchema }),
-    retry: false,
-  });
-}
-
-export function useUpdateManagedAppointment(token: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: (body: GuestUpdateAppointmentRequest) =>
-      api(`/public/appointments/manage/${token}`, {
-        method: 'PATCH',
-        body,
-        schema: manageAppointmentResponseSchema,
-      }),
-    onSuccess: (data) => qc.setQueryData(manageKey(token), data),
-    onSettled: () => qc.invalidateQueries({ queryKey: ['public', 'slots'] }),
-  });
-}
-
-export function useCancelManagedAppointment(token: string) {
-  const qc = useQueryClient();
-  return useMutation({
-    mutationFn: () =>
-      api(`/public/appointments/manage/${token}`, {
-        method: 'DELETE',
-        schema: manageAppointmentResponseSchema,
-      }),
-    onSuccess: (data) => qc.setQueryData(manageKey(token), data),
-  });
-}
-
-/** Adres pliku .ics (pobierany bezpośrednio przez przeglądarkę). */
-export const manageIcsUrl = (token: string) => `/api/v1/public/appointments/manage/${token}/ics`;
 
 // ───────────────────────────── Administracja ─────────────────────────────
 
@@ -410,7 +353,7 @@ function useYardMutation<TBody>(path: (yardId: string) => string, method: 'PATCH
       api(path(yardId), { method, body, schema: yardResponseSchema }),
     onSuccess: async (yard) => {
       qc.setQueryData(['admin', 'yard'], yard);
-      await qc.invalidateQueries({ queryKey: ['public'] });
+      await qc.invalidateQueries({ queryKey: ['availability'] });
     },
   });
 }
@@ -440,7 +383,7 @@ export function useCreateClosure() {
       }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['admin', 'closures'] });
-      await qc.invalidateQueries({ queryKey: ['public'] });
+      await qc.invalidateQueries({ queryKey: ['availability'] });
     },
   });
 }
@@ -452,7 +395,7 @@ export function useDeleteClosure() {
       api<void>(`/admin/yards/${yardId}/closures/${id}`, { method: 'DELETE' }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: ['admin', 'closures'] });
-      await qc.invalidateQueries({ queryKey: ['public'] });
+      await qc.invalidateQueries({ queryKey: ['availability'] });
     },
   });
 }
@@ -518,7 +461,7 @@ function useCarrierAppointmentMutation<TVars>(
     mutationFn: fn,
     onSettled: async () => {
       await qc.invalidateQueries({ queryKey: keys.appointments });
-      await qc.invalidateQueries({ queryKey: ['public'] });
+      await qc.invalidateQueries({ queryKey: ['availability'] });
     },
   });
 }
@@ -527,6 +470,9 @@ export const useCreateCarrierAppointment = () =>
   useCarrierAppointmentMutation((body: CarrierAppointmentRequest) =>
     api('/carrier/appointments', { method: 'POST', body, schema: appointmentResponseSchema }),
   );
+
+/** Adres pliku .ics awizacji przewoźnika (pobierany bezpośrednio przez przeglądarkę). */
+export const carrierIcsUrl = (id: string) => `/api/v1/carrier/appointments/${id}/ics`;
 
 export const useUpdateCarrierAppointment = () =>
   useCarrierAppointmentMutation(
@@ -640,7 +586,7 @@ export function useRemoveVehicle() {
       }),
     onSuccess: async () => {
       await qc.invalidateQueries({ queryKey: keys.appointments });
-      await qc.invalidateQueries({ queryKey: ['public'] });
+      await qc.invalidateQueries({ queryKey: ['availability'] });
     },
   });
 }

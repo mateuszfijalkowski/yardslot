@@ -1,12 +1,14 @@
 import { createBrowserRouter, type RouteObject } from 'react-router';
 import { AppShell } from './AppShell';
+import { HomeRedirect } from './HomeRedirect';
 import { RequireRole } from './RequireRole';
 import { Spinner } from '../components/ui/Spinner';
 import { NotFoundPage, RouteErrorPage } from './StatusPages';
 
 /**
- * Trasy aplikacji. Widoki ładowane leniwie (osobne fragmenty paczki) – strona publiczna nie pobiera
- * kodu panelu dyspozytora. Adresy po polsku (widoczne dla użytkownika), kod po angielsku.
+ * Trasy aplikacji. Widoki ładowane leniwie (osobne fragmenty paczki) – ekran logowania nie pobiera
+ * kodu paneli. Adresy po polsku (widoczne dla użytkownika), kod po angielsku. Wszystko poza
+ * logowaniem wymaga konta (ADR 0015).
  */
 const devUiEnabled = import.meta.env.DEV || import.meta.env.VITE_ENABLE_DEV_UI === 'true';
 
@@ -17,30 +19,45 @@ export const routes: RouteObject[] = [
     // Pierwsze wejście na leniwie ładowaną trasę – spinner zamiast pustej strony.
     hydrateFallbackElement: <Spinner label />,
     children: [
-      {
-        index: true,
-        lazy: async () => ({
-          Component: (await import('../features/public/PublicCalendarPage')).PublicCalendarPage,
-        }),
-      },
+      { index: true, element: <HomeRedirect /> },
       {
         path: 'rezerwacja',
-        lazy: async () => ({
-          Component: (await import('../features/booking/BookingPage')).BookingPage,
-        }),
+        lazy: async () => {
+          const { AvailabilityPage } = await import('../features/availability/AvailabilityPage');
+          return {
+            Component: () => (
+              <RequireRole roles={['CARRIER']}>
+                <AvailabilityPage />
+              </RequireRole>
+            ),
+          };
+        },
       },
       {
-        path: 'potwierdzenie',
-        lazy: async () => ({
-          Component: (await import('../features/booking/ConfirmationPage')).ConfirmationPage,
-        }),
+        path: 'rezerwacja/formularz',
+        lazy: async () => {
+          const { BookingPage } = await import('../features/booking/BookingPage');
+          return {
+            Component: () => (
+              <RequireRole roles={['CARRIER']}>
+                <BookingPage />
+              </RequireRole>
+            ),
+          };
+        },
       },
       {
-        // Link z maila gościa – token w ścieżce (nagłówek Referrer-Policy: no-referrer w helmet).
-        path: 'zarzadzaj/:token',
-        lazy: async () => ({
-          Component: (await import('../features/manage/ManagePage')).ManagePage,
-        }),
+        path: 'rezerwacja/potwierdzenie/:id',
+        lazy: async () => {
+          const { ConfirmationPage } = await import('../features/booking/ConfirmationPage');
+          return {
+            Component: () => (
+              <RequireRole roles={['CARRIER']}>
+                <ConfirmationPage />
+              </RequireRole>
+            ),
+          };
+        },
       },
       {
         path: 'logowanie',

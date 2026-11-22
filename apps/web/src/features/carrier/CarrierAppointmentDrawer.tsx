@@ -1,12 +1,13 @@
 import { useState } from 'react';
 import {
+  carrierIcsUrl,
   useCancelCarrierAppointment,
   useCarrierAppointment,
-  usePublicYard,
+  useYardInfo,
   useUpdateCarrierAppointment,
 } from '../../api/queries';
 import { Badge, StatusBadge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
+import { Button, LinkButton } from '../../components/ui/Button';
 import { Drawer, Modal } from '../../components/ui/Dialog';
 import { Alert, Skeleton } from '../../components/ui/Feedback';
 import { Field, Textarea } from '../../components/ui/Field';
@@ -16,9 +17,9 @@ import { useQrCode } from '../../hooks/useQrCode';
 import { pl } from '../../i18n/pl';
 import { formatRange } from '../../lib/time';
 import styles from '../dispatcher/AppointmentDrawer.module.scss';
-import { DetailsForm } from '../manage/DetailsForm';
-import manageStyles from '../manage/ManagePage.module.scss';
-import { RescheduleSection } from '../manage/RescheduleSection';
+import { DetailsForm } from './DetailsForm';
+import { RescheduleSection } from './RescheduleSection';
+import selfStyles from './SelfService.module.scss';
 
 const t = pl.carrierPanel;
 const f = pl.appointment.fields;
@@ -36,7 +37,7 @@ export function CarrierAppointmentDrawer({
   onClose: () => void;
 }) {
   const query = useCarrierAppointment(id);
-  const yard = usePublicYard();
+  const yard = useYardInfo();
   const update = useUpdateCarrierAppointment();
   const cancel = useCancelCarrierAppointment();
   const toast = useToast();
@@ -76,7 +77,7 @@ export function CarrierAppointmentDrawer({
       {query.isError && <Alert tone="danger" role="alert" title={query.error.message} />}
       {a && (
         <div className={styles.stack}>
-          <div className={manageStyles.badges}>
+          <div className={selfStyles.badges}>
             <StatusBadge status={a.status} />
             <Badge tone="neutral" icon={a.type === 'DELIVERY' ? 'delivery' : 'pickup'}>
               {pl.appointmentType[a.type]}
@@ -105,17 +106,20 @@ export function CarrierAppointmentDrawer({
           </dl>
 
           {a.status === 'CONFIRMED' && (
-            <div className={manageStyles.qrBox}>
+            <div className={selfStyles.qrBox}>
               {qr && (
                 <img
-                  className={manageStyles.qr}
+                  className={selfStyles.qr}
                   src={qr}
                   alt={`${pl.confirmation.qrLabel}: ${a.checkInCode}`}
                   width={200}
                   height={200}
                 />
               )}
-              <p className={manageStyles.code}>{a.checkInCode}</p>
+              <p className={selfStyles.code}>{a.checkInCode}</p>
+              <LinkButton href={carrierIcsUrl(a.id)} download size="sm" iconStart="calendar">
+                {t.addToCalendar}
+              </LinkButton>
             </div>
           )}
 
@@ -131,7 +135,7 @@ export function CarrierAppointmentDrawer({
 
           {open && (
             <section aria-labelledby="carrier-details-title">
-              <h3 id="carrier-details-title" className={manageStyles.subTitle}>
+              <h3 id="carrier-details-title" className={selfStyles.subTitle}>
                 {t.editDetails}
               </h3>
               <DetailsForm
@@ -155,10 +159,10 @@ export function CarrierAppointmentDrawer({
         onClose={() => setConfirming(false)}
         size="sm"
         title={t.cancelConfirm}
-        description={pl.manage.cancelHint}
+        description={pl.selfService.cancelHint}
         footer={
           <>
-            <Button onClick={() => setConfirming(false)}>{pl.manage.keep}</Button>
+            <Button onClick={() => setConfirming(false)}>{pl.selfService.keep}</Button>
             <Button variant="danger" loading={cancel.isPending} onClick={doCancel}>
               {t.cancel}
             </Button>

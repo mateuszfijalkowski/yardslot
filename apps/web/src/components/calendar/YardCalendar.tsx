@@ -57,7 +57,7 @@ export interface CalendarItem {
   subtitle?: string;
   /**
    * Wariant wyglądu: `cancelled` – przekreślenie i paski (nie tylko kolor), `past` – wyciszone,
-   * `availability` – szerokie pasmo wolnego czasu (kalendarz publiczny).
+   * `availability` – szerokie pasmo wolnego czasu (kalendarz dostępności).
    */
   variant?: 'cancelled' | 'past' | 'availability';
   editable?: boolean;

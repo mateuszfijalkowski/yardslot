@@ -7,7 +7,7 @@ import { ForbiddenPage } from './StatusPages';
 
 /**
  * Ochrona trasy po stronie UI (wygoda) – prawdziwą kontrolę robi API (RBAC, ADR 0009).
- * Gość → logowanie z powrotem na żądany adres; zła rola → „Brak dostępu”. ADMIN ma dostęp wszędzie.
+ * Niezalogowany → logowanie z powrotem na żądany adres; zła rola → „Brak dostępu”. ADMIN ma dostęp wszędzie.
  */
 export function RequireRole({
   roles,

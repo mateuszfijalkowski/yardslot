@@ -8,14 +8,14 @@ import { Field, Input } from '../../components/ui/Field';
 import { useToast } from '../../components/ui/toast-context';
 import { pl } from '../../i18n/pl';
 import { formatDateTime, localDate, todayLocal } from '../../lib/time';
-import { SlotList } from '../public/SlotList';
-import { VehicleCountStepper } from '../public/VehicleCountStepper';
-import styles from './ManagePage.module.scss';
+import { SlotList } from '../availability/SlotList';
+import { VehicleCountStepper } from '../availability/VehicleCountStepper';
+import styles from './SelfService.module.scss';
 
-const t = pl.manage;
+const t = pl.selfService;
 
 /**
- * Przełożenie (gość przez link, przewoźnik w panelu): dzień + liczba aut → wolne godziny startu
+ * Przełożenie w panelu przewoźnika: dzień + liczba aut → wolne godziny startu
  * → potwierdzenie. Dostępność ostatecznie sprawdza serwer (409 + propozycje).
  */
 export function RescheduleSection({
@@ -28,7 +28,7 @@ export function RescheduleSection({
   appointment: { referenceNumber: string; startAt: string; vehicleCount: number };
   timezone: string;
   maxVehicles: number;
-  /** Np. „potwierdzona wraca do weryfikacji” (gość) – przewoźnik zachowuje status. */
+  /** Wyjaśnienie skutku przełożenia dla statusu (zależy od reguły zatwierdzania placu). */
   hint: string;
   save: (body: { startAt: string; vehicleCount?: number }) => Promise<unknown>;
 }) {
@@ -40,27 +40,27 @@ export function RescheduleSection({
   const update = useMutation({ mutationFn: save });
   const toast = useToast();
 
-  const confirm = () => {
+  // `mutateAsync` + await (jak w DetailsForm): komunikat nie przepada, gdy po odświeżeniu
+  // awizacji sekcja zniknie (np. nowy termin po terminie zmian).
+  const confirm = async () => {
     if (!picked) return;
-    update.mutate(
-      { startAt: picked, ...(vehicleCount !== appointment.vehicleCount && { vehicleCount }) },
-      {
-        onSuccess: () => {
-          setPicked(null);
-          setOpen(false);
-          toast.show({ title: t.rescheduled, description: appointment.referenceNumber });
-        },
-        onError: (error) => {
-          setPicked(null);
-          toast.show({
-            tone: 'danger',
-            title: error.message,
-            ...(error instanceof ApiError &&
-              error.code === 'SLOT_UNAVAILABLE' && { description: pl.booking.conflictPick }),
-          });
-        },
-      },
-    );
+    try {
+      await update.mutateAsync({
+        startAt: picked,
+        ...(vehicleCount !== appointment.vehicleCount && { vehicleCount }),
+      });
+      setPicked(null);
+      setOpen(false);
+      toast.show({ title: t.rescheduled, description: appointment.referenceNumber });
+    } catch (error) {
+      setPicked(null);
+      toast.show({
+        tone: 'danger',
+        title: error instanceof Error ? error.message : pl.errors.generic,
+        ...(error instanceof ApiError &&
+          error.code === 'SLOT_UNAVAILABLE' && { description: pl.booking.conflictPick }),
+      });
+    }
   };
 
   if (!open) {
@@ -103,7 +103,7 @@ export function RescheduleSection({
         footer={
           <>
             <Button onClick={() => setPicked(null)}>{t.keep}</Button>
-            <Button variant="primary" loading={update.isPending} onClick={confirm}>
+            <Button variant="primary" loading={update.isPending} onClick={() => void confirm()}>
               {t.reschedule}
             </Button>
           </>

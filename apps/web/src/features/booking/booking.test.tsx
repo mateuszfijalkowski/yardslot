@@ -17,9 +17,6 @@ const VALID: BookingFormValues = {
   vehicleCount: 2,
   truckPlate: 'wx 1234a',
   documentNumber: 'WZ/1',
-  contactName: 'Jan Testowy',
-  contactEmail: 'Jan@Example.com',
-  companyName: 'Fikcyjny Transport',
 };
 
 const resolve = (values: BookingFormValues) =>
@@ -56,7 +53,7 @@ describe('formularz rezerwacji – walidacja wspólnym schematem API', () => {
     expect(fieldForPath('yardId')).toBeNull();
     expect(stepOfField('startAt')).toBe(0);
     expect(stepOfField('vinText')).toBe(2);
-    expect(stepOfField('contactEmail')).toBe(3);
+    expect(stepOfField('carrierNote')).toBe(3);
   });
 });
 

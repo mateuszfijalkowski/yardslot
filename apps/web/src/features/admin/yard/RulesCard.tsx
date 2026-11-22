@@ -9,6 +9,7 @@ import { useState } from 'react';
 import { fieldIssues } from '../../../api/client';
 import { useUpdateYard } from '../../../api/queries';
 import { Button } from '../../../components/ui/Button';
+import { Checkbox } from '../../../components/ui/Choice';
 import { Alert, Card } from '../../../components/ui/Feedback';
 import { Field, Input, Select } from '../../../components/ui/Field';
 import { useToast } from '../../../components/ui/toast-context';
@@ -18,9 +19,11 @@ import styles from '../Admin.module.scss';
 const t = pl.admin;
 type Rules = YardResponse['rules'];
 type RuleKey = keyof Rules;
+/** Reguły liczbowe (pola tekstowe); `requireDispatcherApproval` – osobny przełącznik. */
+type NumberRuleKey = Exclude<RuleKey, 'requireDispatcherApproval'>;
 
 /** Pola liczbowe formularza (kolejność = kolejność w UI); `nullable` – puste pole = brak limitu. */
-const NUMBER_FIELDS: { key: RuleKey; nullable?: boolean; hint?: string }[] = [
+const NUMBER_FIELDS: { key: NumberRuleKey; nullable?: boolean; hint?: string }[] = [
   { key: 'maxConcurrentTrucks', nullable: true, hint: t.rules.maxConcurrentTrucksHint },
   { key: 'baseHandlingMinutes' },
   { key: 'minutesPerVehicle', nullable: true },
@@ -30,12 +33,12 @@ const NUMBER_FIELDS: { key: RuleKey; nullable?: boolean; hint?: string }[] = [
   { key: 'cancellationCutoffHours' },
   { key: 'lateToleranceMinutes' },
   { key: 'noShowAfterMinutes' },
-  { key: 'guestDataRetentionDays' },
+  { key: 'personalDataRetentionDays' },
 ];
 
-type FormState = Record<RuleKey, string>;
+type FormState = Record<NumberRuleKey, string>;
 
-const toForm = (rules: Rules): FormState =>
+const toForm = ({ requireDispatcherApproval: _approval, ...rules }: Rules): FormState =>
   Object.fromEntries(
     Object.entries(rules).map(([k, v]) => [k, v === null ? '' : String(v)]),
   ) as FormState;
@@ -46,16 +49,20 @@ const parseValue = (raw: string, nullable: boolean) =>
 /** Reguły rezerwacji z podglądem czasu obsługi (1 auto i maksimum aut). */
 export function RulesCard({ yard }: { yard: YardResponse }) {
   const [form, setForm] = useState(() => toForm(yard.rules));
+  const [approval, setApproval] = useState(yard.rules.requireDispatcherApproval);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const update = useUpdateYard();
   const toast = useToast();
 
-  const values = Object.fromEntries(
-    Object.entries(form).map(([k, raw]) => [
-      k,
-      parseValue(raw, NUMBER_FIELDS.find((f) => f.key === k)?.nullable ?? false),
-    ]),
-  ) as Rules;
+  const values = {
+    ...Object.fromEntries(
+      Object.entries(form).map(([k, raw]) => [
+        k,
+        parseValue(raw, NUMBER_FIELDS.find((f) => f.key === k)?.nullable ?? false),
+      ]),
+    ),
+    requireDispatcherApproval: approval,
+  } as Rules;
 
   const base = values.baseHandlingMinutes;
   const per = values.minutesPerVehicle ?? 0;
@@ -84,6 +91,7 @@ export function RulesCard({ yard }: { yard: YardResponse }) {
       {
         onSuccess: (next) => {
           setForm(toForm(next.rules));
+          setApproval(next.rules.requireDispatcherApproval);
           toast.show({ title: t.rulesSaved });
         },
         onError: (error) =>
@@ -140,6 +148,17 @@ export function RulesCard({ yard }: { yard: YardResponse }) {
               />
             </Field>
           ))}
+        </div>
+        <div className={styles.approvalRule}>
+          <Checkbox
+            label={t.rules.requireDispatcherApproval}
+            checked={approval}
+            onChange={(e) => setApproval(e.target.checked)}
+            aria-describedby="approval-hint"
+          />
+          <p id="approval-hint" className={styles.preview}>
+            {t.rules.requireDispatcherApprovalHint}
+          </p>
         </div>
         {preview && (
           <p className={styles.preview} aria-live="polite">

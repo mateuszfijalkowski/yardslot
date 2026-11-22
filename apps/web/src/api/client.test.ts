@@ -76,7 +76,7 @@ describe('klient API', () => {
     expect(refreshes).toBe(1);
   });
 
-  it('gość (bez ciasteczka sesji) nie próbuje odświeżać – od razu ApiError 401', async () => {
+  it('niezalogowany (bez ciasteczka sesji) nie próbuje odświeżać – od razu ApiError 401', async () => {
     server.use(
       http.get('/api/v1/prywatne', () =>
         HttpResponse.json(

@@ -9,7 +9,7 @@ import {
   useAppointmentHistory,
   useAppointmentNotes,
   useMe,
-  usePublicYard,
+  useYardInfo,
 } from '../../api/queries';
 import { Badge, StatusBadge } from '../../components/ui/Badge';
 import { Button, type ButtonVariant } from '../../components/ui/Button';
@@ -73,7 +73,7 @@ export function AppointmentDrawer({ id, onClose }: AppointmentDrawerProps) {
 
 function DrawerContent({ appointment }: { appointment: AppointmentResponse }) {
   const { data: user } = useMe();
-  const yard = usePublicYard();
+  const yard = useYardInfo();
   const tz = yard.data?.timezone;
   const toast = useToast();
   const action = useAppointmentAction();
@@ -144,7 +144,7 @@ function DrawerContent({ appointment }: { appointment: AppointmentResponse }) {
       ),
     ],
     [f.driver, [appointment.driverName, appointment.driverPhone].filter(Boolean).join(', ') || '—'],
-    [f.company, appointment.carrierCompany?.name ?? appointment.companyName ?? '—'],
+    [f.company, appointment.carrierCompany.name],
     [f.contact, `${appointment.contactName}, ${appointment.contactEmail}`],
     [
       f.checkInCode,

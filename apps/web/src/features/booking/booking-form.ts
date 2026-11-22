@@ -1,13 +1,16 @@
 import {
   type AppointmentType,
-  type CreateGuestAppointmentRequest,
-  createGuestAppointmentRequestSchema,
+  type CarrierAppointmentRequest,
+  carrierAppointmentRequestSchema,
   splitVinText,
 } from '@yardslot/shared';
 import type { FieldErrors, Resolver } from 'react-hook-form';
 import { pl } from '../../i18n/pl';
 
-/** Wartości formularza rezerwacji (VIN-y jako tekst – po jednym w linii). */
+/**
+ * Wartości formularza rezerwacji (VIN-y jako tekst – po jednym w linii). Dane kontaktowe i firma
+ * pochodzą z konta przewoźnika – nie ma ich w formularzu (ADR 0015).
+ */
 export interface BookingFormValues {
   type: AppointmentType;
   vehicleCount: number;
@@ -19,12 +22,7 @@ export interface BookingFormValues {
   driverPhone: string;
   documentNumber: string;
   vinText: string;
-  contactName: string;
-  contactEmail: string;
-  companyName: string;
   carrierNote: string;
-  /** Honeypot – ukryte pole; wypełnione = bot. */
-  website: string;
 }
 
 export type BookingField = keyof BookingFormValues;
@@ -34,7 +32,7 @@ export const STEP_FIELDS: readonly (readonly BookingField[])[] = [
   ['type', 'vehicleCount', 'startAt'],
   ['truckPlate', 'trailerPlate', 'driverName', 'driverPhone'],
   ['documentNumber', 'vinText'],
-  ['contactName', 'contactEmail', 'companyName', 'carrierNote'],
+  ['carrierNote'],
   [],
 ];
 
@@ -43,8 +41,8 @@ export function stepOfField(field: string): number {
   return index === -1 ? STEP_FIELDS.length - 1 : index;
 }
 
-/** Formularz → żądanie API (normalizację rejestracji, e-maila i VIN-ów robi wspólny schemat). */
-export function toRequest(v: BookingFormValues): CreateGuestAppointmentRequest {
+/** Formularz → żądanie API (normalizację rejestracji i VIN-ów robi wspólny schemat). */
+export function toRequest(v: BookingFormValues): CarrierAppointmentRequest {
   return {
     type: v.type,
     startAt: v.startAt,
@@ -55,11 +53,7 @@ export function toRequest(v: BookingFormValues): CreateGuestAppointmentRequest {
     trailerPlate: v.trailerPlate,
     driverName: v.driverName,
     driverPhone: v.driverPhone,
-    contactName: v.contactName,
-    contactEmail: v.contactEmail,
-    companyName: v.companyName,
     carrierNote: v.carrierNote,
-    ...(v.website && { website: v.website }),
   };
 }
 
@@ -82,19 +76,15 @@ export const EMPTY_VALUES: BookingFormValues = {
   driverPhone: '',
   documentNumber: '',
   vinText: '',
-  contactName: '',
-  contactEmail: '',
-  companyName: '',
   carrierNote: '',
-  website: '',
 };
 
 /**
  * Resolver react-hook-form oparty o wspólny schemat API – te same reguły w formularzu i na
- * serwerze (PICKUP: liczba VIN-ów = liczba aut, format VIN, rejestracje, e-mail…).
+ * serwerze (PICKUP: liczba VIN-ów = liczba aut, format VIN, rejestracje…).
  */
 export const bookingResolver: Resolver<BookingFormValues> = (values) => {
-  const parsed = createGuestAppointmentRequestSchema.safeParse(toRequest(values));
+  const parsed = carrierAppointmentRequestSchema.safeParse(toRequest(values));
   if (parsed.success) return { values, errors: {} };
   const errors: FieldErrors<BookingFormValues> = {};
   for (const issue of parsed.error.issues) {

@@ -116,6 +116,12 @@
   font-weight: 600;
 }
 
+.approvalRule {
+  display: grid;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+
 .cardActions {
   display: flex;
   justify-content: flex-end;

@@ -8,9 +8,8 @@ import {
   useCarrierDrivers,
   useCarrierTrucks,
   useCreateCarrierAppointment,
-  useCreateGuestAppointment,
   useMe,
-  usePublicYard,
+  useYardInfo,
   useSlots,
 } from '../../api/queries';
 import { PageHeader } from '../../components/layout/PageHeader';
@@ -30,8 +29,8 @@ import {
   localDate,
   todayLocal,
 } from '../../lib/time';
-import { SlotList } from '../public/SlotList';
-import { VehicleCountStepper } from '../public/VehicleCountStepper';
+import { SlotList } from '../availability/SlotList';
+import { VehicleCountStepper } from '../availability/VehicleCountStepper';
 import {
   type BookingFormValues,
   bookingResolver,
@@ -42,22 +41,22 @@ import {
   toRequest,
 } from './booking-form';
 import styles from './BookingPage.module.scss';
-import { saveConfirmation } from './confirmation-storage';
 import { VinListField } from './VinListField';
 
 const t = pl.booking;
 const LAST_STEP = STEP_FIELDS.length - 1;
 
 /**
- * Rezerwacja w 5 krokach: termin → laweta i kierowca → dokument i VIN-y → kontakt → podsumowanie.
- * Gość: zgłoszenie do weryfikacji. Przewoźnik z kontem: kontakt i firma z konta, zapisane lawety
- * i kierowcy do wyboru, awizacja od razu potwierdzona (przy ważnej umowie i OCP).
+ * Rezerwacja w 5 krokach: termin → laweta i kierowca → dokument i VIN-y → kontakt i uwagi →
+ * podsumowanie. Tylko przewoźnik z kontem (ADR 0015): kontakt i firma z konta, zapisane lawety
+ * i kierowcy do wyboru. Przy ważnej umowie i OCP awizacja jest od razu potwierdzona, a gdy plac
+ * wymaga zatwierdzenia – trafia do dyspozytora.
  */
 export function BookingPage() {
   const navigate = useNavigate();
   const [params] = useSearchParams();
-  const yard = usePublicYard();
-  const create = useCreateGuestAppointment();
+  const yard = useYardInfo();
+  const create = useCreateCarrierAppointment();
   const [step, setStep] = useState(0);
   const [conflict, setConflict] = useState<{
     message: string;
@@ -80,23 +79,13 @@ export function BookingPage() {
   });
   const { register, control, setValue, trigger, handleSubmit, setError, formState } = form;
   const { data: me } = useMe();
-  const isCarrier = me?.role === 'CARRIER';
-  const company = useCarrierCompany(isCarrier);
-  const drivers = useCarrierDrivers(isCarrier);
-  const trucks = useCarrierTrucks(isCarrier);
-  const createCarrier = useCreateCarrierAppointment();
-  const mutation = isCarrier ? createCarrier : create;
+  const company = useCarrierCompany();
+  const drivers = useCarrierDrivers();
+  const trucks = useCarrierTrucks();
   const toast = useToast();
-
-  // Przewoźnik: dane kontaktowe i firma z konta (pola tylko do odczytu).
-  useEffect(() => {
-    if (!isCarrier || !me || !company.data) return;
-    setValue('contactName', `${me.firstName} ${me.lastName}`);
-    setValue('contactEmail', me.email);
-    setValue('companyName', company.data.name);
-  }, [isCarrier, me, company.data, setValue]);
   const { errors } = formState;
   const values = useWatch({ control }) as BookingFormValues;
+  const contact = me ? `${me.firstName} ${me.lastName}, ${me.email}` : '—';
   const tz = yard.data?.timezone;
 
   // Wolne godziny dla dnia z formularza; w podsumowaniu odświeżane co 20 s („na żywo” do czasu SSE).
@@ -150,31 +139,13 @@ export function BookingPage() {
   const submit = handleSubmit(
     (formValues) => {
       setConflict(null);
-      if (isCarrier) {
-        const {
-          contactName: _name,
-          contactEmail: _email,
-          companyName: _company,
-          website: _website,
-          ...body
-        } = toRequest(formValues);
-        createCarrier.mutate(body, {
-          onSuccess: (appt) => {
-            toast.show({ title: t.carrierConfirmed, description: appt.referenceNumber });
-            void navigate(`/przewoznik?awizacja=${appt.id}`, { replace: true });
-          },
-          onError: handleError,
-        });
-        return;
-      }
       create.mutate(toRequest(formValues), {
-        onSuccess: (result) => {
-          saveConfirmation({
-            ...result,
-            companyName: formValues.companyName,
-            contactEmail: formValues.contactEmail.trim().toLowerCase(),
+        onSuccess: (appt) => {
+          toast.show({
+            title: appt.status === 'CONFIRMED' ? t.carrierConfirmed : t.carrierPending,
+            description: appt.referenceNumber,
           });
-          void navigate('/potwierdzenie', { replace: true });
+          void navigate(`/rezerwacja/potwierdzenie/${appt.id}`, { replace: true });
         },
         onError: handleError,
       });
@@ -198,14 +169,17 @@ export function BookingPage() {
   };
 
   const generalError =
-    mutation.isError && !conflict && fieldIssues(mutation.error).length === 0
-      ? mutation.error.message
+    create.isError && !conflict && fieldIssues(create.error).length === 0
+      ? create.error.message
       : null;
 
   return (
     <div className={styles.page}>
       <PageHeader title={t.title} />
-      {isCarrier && company.data && <CarrierStatusNotice company={company.data} />}
+      {company.data && <CarrierStatusNotice company={company.data} />}
+      {yard.data?.requireDispatcherApproval && (
+        <Alert tone="info" title={pl.availability.approvalNotice} />
+      )}
 
       <ol className={styles.steps} aria-label={t.stepOf(step + 1, STEP_FIELDS.length)}>
         {t.steps.map((label, index) => (
@@ -243,7 +217,7 @@ export function BookingPage() {
           {step === 0 && (
             <div className={styles.fields}>
               <SegmentedControl
-                legend={pl.publicCalendar.type}
+                legend={pl.availability.type}
                 hideLegend={false}
                 value={values.type}
                 onChange={(value) => setValue('type', value)}
@@ -285,7 +259,7 @@ export function BookingPage() {
                     selected={values.startAt}
                   />
                 ) : (
-                  <p className={styles.muted}>{pl.publicCalendar.pickDay}</p>
+                  <p className={styles.muted}>{pl.availability.pickDay}</p>
                 )}
                 {errors.startAt && (
                   <p className={styles.error} role="alert">
@@ -298,7 +272,7 @@ export function BookingPage() {
 
           {step === 1 && (
             <div className={styles.grid}>
-              {isCarrier && (trucks.data?.length ?? 0) > 0 && (
+              {(trucks.data?.length ?? 0) > 0 && (
                 <Field label={t.savedTruck} hint={t.savedHint}>
                   <Select
                     defaultValue=""
@@ -318,7 +292,7 @@ export function BookingPage() {
                   </Select>
                 </Field>
               )}
-              {isCarrier && (drivers.data?.length ?? 0) > 0 && (
+              {(drivers.data?.length ?? 0) > 0 && (
                 <Field label={t.savedDriver} hint={t.savedHint}>
                   <Select
                     defaultValue=""
@@ -374,51 +348,26 @@ export function BookingPage() {
           )}
 
           {step === 3 && (
-            <div className={styles.grid}>
-              <Field label={t.contactName} error={errors.contactName?.message} required>
-                <Input autoComplete="name" readOnly={isCarrier} {...register('contactName')} />
-              </Field>
-              <Field
-                label={t.contactEmail}
-                hint={isCarrier ? t.fromAccount : t.contactEmailHint}
-                error={errors.contactEmail?.message}
-                required
-              >
-                <Input
-                  type="email"
-                  autoComplete="email"
-                  inputMode="email"
-                  readOnly={isCarrier}
-                  {...register('contactEmail')}
-                />
-              </Field>
-              <Field
-                label={t.companyName}
-                error={errors.companyName?.message}
-                required
-                className={styles.wide}
-              >
-                <Input
-                  autoComplete="organization"
-                  readOnly={isCarrier}
-                  {...register('companyName')}
-                />
-              </Field>
-              <Field
-                label={t.carrierNote}
-                error={errors.carrierNote?.message}
-                optional
-                className={styles.wide}
-              >
+            <div className={styles.fields}>
+              <section className={styles.summaryGroup} aria-label={t.contactTitle}>
+                <div className={styles.summaryHead}>
+                  <h3>{t.contactTitle}</h3>
+                </div>
+                <dl className={styles.dl}>
+                  <div>
+                    <dt>{pl.appointment.fields.contact}</dt>
+                    <dd>{contact}</dd>
+                  </div>
+                  <div>
+                    <dt>{pl.appointment.fields.company}</dt>
+                    <dd>{company.data?.name ?? '—'}</dd>
+                  </div>
+                </dl>
+                <p className={styles.muted}>{t.contactHint}</p>
+              </section>
+              <Field label={t.carrierNote} error={errors.carrierNote?.message} optional>
                 <Textarea {...register('carrierNote')} />
               </Field>
-              {/* Honeypot: niewidoczne dla ludzi, czytników ekranu i klawiatury. */}
-              <div className={styles.honeypot} aria-hidden="true">
-                <label>
-                  {t.honeypot}
-                  <input type="text" tabIndex={-1} autoComplete="off" {...register('website')} />
-                </label>
-              </div>
             </div>
           )}
 
@@ -457,7 +406,13 @@ export function BookingPage() {
                 </Alert>
               )}
               {generalError && <Alert tone="danger" role="alert" title={generalError} />}
-              <Summary values={values} timezone={tz} onEdit={setStep} />
+              <Summary
+                values={values}
+                contact={contact}
+                company={company.data?.name ?? '—'}
+                timezone={tz}
+                onEdit={setStep}
+              />
               {/*
                 „Wyślij” celowo w innym miejscu niż „Dalej” (pełna szerokość nad nawigacją): na
                 telefonach dotknięcie „Dalej” w kroku 4 trafiało w przycisk pojawiający się w tym
@@ -469,7 +424,7 @@ export function BookingPage() {
                 size="lg"
                 iconStart="check"
                 fullWidth
-                loading={mutation.isPending}
+                loading={create.isPending}
               >
                 {t.submit}
               </Button>
@@ -482,8 +437,8 @@ export function BookingPage() {
                 {t.back}
               </Button>
             ) : (
-              <Link to="/" className={styles.cancelLink}>
-                {pl.nav.home}
+              <Link to="/rezerwacja" className={styles.cancelLink}>
+                {t.backToCalendar}
               </Link>
             )}
             {step < LAST_STEP && (
@@ -503,10 +458,14 @@ const plate = (value: string) => value.replace(/[\s-]+/g, '').toUpperCase() || '
 
 function Summary({
   values,
+  contact,
+  company,
   timezone,
   onEdit,
 }: {
   values: BookingFormValues;
+  contact: string;
+  company: string;
   timezone: string | undefined;
   onEdit: (step: number) => void;
 }) {
@@ -552,8 +511,8 @@ function Summary({
     {
       step: 3,
       items: [
-        [pl.appointment.fields.contact, `${values.contactName}, ${values.contactEmail}`],
-        [pl.appointment.fields.company, values.companyName],
+        [pl.appointment.fields.contact, contact],
+        [pl.appointment.fields.company, company],
         [pl.appointment.fields.carrierNote, values.carrierNote || '—'],
       ],
     },

@@ -9,11 +9,12 @@ export interface NavItem {
   end?: boolean;
 }
 
-/** Pozycje menu zależne od roli (gość widzi tylko kalendarz i logowanie). */
+/** Pozycje menu zależne od roli. Bez logowania aplikacja pokazuje tylko ekran logowania (ADR 0015). */
 export function navItemsFor(user: CurrentUser | null | undefined): NavItem[] {
-  const items: NavItem[] = [{ to: '/', label: pl.nav.home, icon: 'calendar', end: true }];
-  if (!user) return items;
+  if (!user) return [];
+  const items: NavItem[] = [];
   if (user.role === 'CARRIER') {
+    items.push({ to: '/rezerwacja', label: pl.nav.book, icon: 'calendar' });
     items.push({ to: '/przewoznik', label: pl.nav.carrierPanel, icon: 'truck' });
   } else {
     items.push({ to: '/brama', label: pl.nav.gate, icon: 'barrier' });
@@ -31,6 +32,6 @@ export function navItemsFor(user: CurrentUser | null | undefined): NavItem[] {
 
 /** Domyślny widok po zalogowaniu zależnie od roli. */
 export function homeFor(user: CurrentUser): string {
-  if (user.role === 'CARRIER') return '/przewoznik';
+  if (user.role === 'CARRIER') return '/rezerwacja';
   return user.role === 'GATE' ? '/brama' : '/panel';
 }

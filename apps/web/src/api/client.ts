@@ -72,7 +72,7 @@ let refreshInFlight: Promise<boolean> | null = null;
 
 /** Odświeżenie sesji – jedno na raz; równoległe żądania czekają na ten sam wynik. */
 export function refreshSession(): Promise<boolean> {
-  // Bez ciasteczka CSRF nie ma sesji do odświeżenia (gość) – nie wysyłamy zbędnego żądania.
+  // Bez ciasteczka CSRF nie ma sesji do odświeżenia (niezalogowany) – nie wysyłamy zbędnego żądania.
   if (!readCookie('ys_csrf')) return Promise.resolve(false);
   refreshInFlight ??= (async () => {
     try {

@@ -68,7 +68,7 @@ export function RemoveVehicleModal({
       description={t.hint(appointment.vehicleCount)}
       footer={
         <>
-          <Button onClick={onClose}>{pl.manage.keep}</Button>
+          <Button onClick={onClose}>{pl.selfService.keep}</Button>
           <Button variant="primary" loading={remove.isPending} onClick={submit}>
             {t.submit}
           </Button>

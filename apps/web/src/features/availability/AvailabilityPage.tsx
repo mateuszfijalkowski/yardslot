@@ -1,7 +1,7 @@
-import { type AppointmentType, OccupancyLevel, type PublicYardResponse } from '@yardslot/shared';
+import { type AppointmentType, OccupancyLevel, type YardInfoResponse } from '@yardslot/shared';
 import { useEffect, useMemo, useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router';
-import { useAvailability, usePublicYard, useSlots, useSlotsForDays } from '../../api/queries';
+import { useAvailability, useYardInfo, useSlots, useSlotsForDays } from '../../api/queries';
 import {
   type BusinessHoursDay,
   type CalendarItem,
@@ -18,20 +18,20 @@ import { pl } from '../../i18n/pl';
 import { addLocalDays, formatDateLong, formatTime, localDate, todayLocal } from '../../lib/time';
 import { mergeSlotsIntoRanges } from './availability-ranges';
 import { groupOperatingHours } from './operating-hours';
-import styles from './PublicCalendarPage.module.scss';
+import styles from './AvailabilityPage.module.scss';
 import { SlotList } from './SlotList';
 import { VehicleCountStepper } from './VehicleCountStepper';
 
-const t = pl.publicCalendar;
+const t = pl.availability;
 
 /** Godziny pracy placu w formacie FullCalendar (dni tygodnia 0 = niedziela). */
-function toBusinessHours(yard: PublicYardResponse): BusinessHoursDay[] {
+function toBusinessHours(yard: YardInfoResponse): BusinessHoursDay[] {
   return yard.operatingHours
     .filter((d) => !d.isClosed && d.opensAt && d.closesAt)
     .map((d) => ({ daysOfWeek: [d.weekday % 7], startTime: d.opensAt!, endTime: d.closesAt! }));
 }
 
-function hoursBounds(yard: PublicYardResponse): { min: string; max: string } {
+function hoursBounds(yard: YardInfoResponse): { min: string; max: string } {
   const open = yard.operatingHours.filter((d) => !d.isClosed);
   if (open.length === 0) return { min: '06:00', max: '22:00' };
   const min = open.map((d) => d.opensAt!).sort()[0]!;
@@ -49,15 +49,15 @@ function eachDay(from: string, to: string): string[] {
 }
 
 /**
- * Strona główna: publiczny kalendarz dostępności (bez danych osobowych innych rezerwacji);
+ * Kalendarz dostępności przewoźnika (po zalogowaniu – ADR 0015; bez danych innych rezerwacji);
  * domyślnie miesiąc (także na telefonie – dzień → lista godzin pod kalendarzem),
  * na tablecie i desktopie mieszczący się na jednym ekranie. Widoki: miesiąc (poziomy zajętości dni),
  * tydzień i dzień (pasma wolnego czasu) – obok lista godzin startu prowadząca do rezerwacji.
  */
-export function PublicCalendarPage() {
+export function AvailabilityPage() {
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
-  const yard = usePublicYard();
+  const yard = useYardInfo();
 
   const type: AppointmentType = params.get('typ') === 'PICKUP' ? 'PICKUP' : 'DELIVERY';
   const maxVehicles = yard.data?.maxVehiclesPerAppointment ?? 10;
@@ -128,7 +128,7 @@ export function PublicCalendarPage() {
 
   const book = (startAt: string) => {
     const query = new URLSearchParams({ start: startAt, typ: type, auta: String(vehicleCount) });
-    void navigate(`/rezerwacja?${query.toString()}`);
+    void navigate(`/rezerwacja/formularz?${query.toString()}`);
   };
 
   const pickBand = (id: string) => {
@@ -152,7 +152,9 @@ export function PublicCalendarPage() {
       <header className={styles.head}>
         <div className={styles.titles}>
           <h1 className={styles.title}>{t.title}</h1>
-          <p className={styles.intro}>{t.intro}</p>
+          <p className={styles.intro}>
+            {yard.data?.requireDispatcherApproval ? t.approvalNotice : t.intro}
+          </p>
         </div>
         <div className={styles.controls}>
           <SegmentedControl
@@ -184,7 +186,7 @@ export function PublicCalendarPage() {
           <div className={styles.calendarBox}>
             {yard.data && !upcoming.isPending ? (
               <YardCalendar
-                label={pl.nav.home}
+                label={t.title}
                 fillHeight
                 initialDate={selectedDate ?? firstFreeDay ?? todayKey}
                 view={view}

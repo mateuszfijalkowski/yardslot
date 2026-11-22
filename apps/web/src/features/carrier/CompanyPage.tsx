@@ -4,7 +4,7 @@ import { Badge } from '../../components/ui/Badge';
 import { Alert, Card, Skeleton } from '../../components/ui/Feedback';
 import { pl } from '../../i18n/pl';
 import { formatDateShort } from '../../lib/time';
-import styles from '../manage/ManagePage.module.scss';
+import styles from './SelfService.module.scss';
 
 const t = pl.carrierPanel;
 const money = new Intl.NumberFormat('pl-PL', {

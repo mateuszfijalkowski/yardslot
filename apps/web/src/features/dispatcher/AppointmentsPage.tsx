@@ -7,7 +7,7 @@ import {
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { API_BASE } from '../../api/client';
-import { useAppointmentList, useCarriers, useMe, usePublicYard } from '../../api/queries';
+import { useAppointmentList, useCarriers, useMe, useYardInfo } from '../../api/queries';
 import { PageHeader } from '../../components/layout/PageHeader';
 import { Badge, StatusBadge } from '../../components/ui/Badge';
 import { Button, LinkButton } from '../../components/ui/Button';
@@ -37,7 +37,7 @@ const SORT_KEYS: readonly SortKey[] = [
  */
 export function AppointmentsPage() {
   const [params, setParams] = useSearchParams();
-  const yard = usePublicYard();
+  const yard = useYardInfo();
   const carriers = useCarriers();
   const { open } = useOpenAppointment();
   const tz = yard.data?.timezone;
@@ -140,7 +140,7 @@ export function AppointmentsPage() {
     {
       id: 'company',
       header: c.company,
-      render: (r) => r.carrierCompany?.name ?? r.companyName ?? '—',
+      render: (r) => r.carrierCompany.name,
       hideOnMobile: true,
     },
   ];

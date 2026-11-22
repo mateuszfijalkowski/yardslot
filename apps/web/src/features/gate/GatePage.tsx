@@ -220,7 +220,7 @@ export function GatePage() {
                   {a.trailerPlate && <span className={styles.trailer}> / {a.trailerPlate}</span>}
                 </p>
                 <p className={styles.meta}>
-                  <span>{a.carrierCompany?.name ?? a.companyName}</span>
+                  <span>{a.carrierCompany.name}</span>
                   <span>{pl.format.vehicles(a.vehicleCount)}</span>
                   <span>{pl.appointmentType[a.type]}</span>
                   <span className={styles.ref}>{a.referenceNumber}</span>
@@ -282,7 +282,7 @@ export function GatePage() {
         description={t.noShowHint}
         footer={
           <>
-            <Button onClick={() => setNoShow(null)}>{pl.manage.keep}</Button>
+            <Button onClick={() => setNoShow(null)}>{pl.selfService.keep}</Button>
             <Button
               variant="danger"
               loading={action.isPending}

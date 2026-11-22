@@ -3,7 +3,7 @@ import { ApiError } from '../../api/client';
 import {
   useAppointmentCalendar,
   useMe,
-  usePublicYard,
+  useYardInfo,
   useUpdateAppointment,
 } from '../../api/queries';
 import {
@@ -34,7 +34,7 @@ const PAST = new Set(['COMPLETED', 'NO_SHOW', 'REJECTED']);
 export function DispatcherCalendarPage() {
   const isPhone = useMediaQuery(PHONE_QUERY);
   const { data: user } = useMe();
-  const yard = usePublicYard();
+  const yard = useYardInfo();
   const toast = useToast();
   const { open } = useOpenAppointment();
   const update = useUpdateAppointment();

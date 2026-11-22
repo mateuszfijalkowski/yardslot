@@ -43,20 +43,22 @@ describe('availableActions – lustro maszyny stanów i RBAC', () => {
 });
 
 describe('nawigacja wg roli', () => {
-  it('gość widzi tylko kalendarz dostępności', () => {
-    expect(navItemsFor(null).map((i) => i.to)).toEqual(['/']);
+  it('bez logowania – brak menu (aplikacja pokazuje tylko logowanie)', () => {
+    expect(navItemsFor(null)).toEqual([]);
+  });
+
+  it('przewoźnik: rezerwacja i panel; bez widoków personelu', () => {
+    expect(navItemsFor(user('CARRIER')).map((i) => i.to)).toEqual(['/rezerwacja', '/przewoznik']);
   });
 
   it('dyspozytor ma kolejkę weryfikacji, ochrona nie; admin ma administrację', () => {
     expect(navItemsFor(user('DISPATCHER')).map((i) => i.to)).toEqual([
-      '/',
       '/brama',
       '/panel',
       '/panel/weryfikacja',
       '/panel/awizacje',
     ]);
     expect(navItemsFor(user('GATE')).map((i) => i.to)).toEqual([
-      '/',
       '/brama',
       '/panel',
       '/panel/awizacje',
@@ -64,8 +66,8 @@ describe('nawigacja wg roli', () => {
     expect(navItemsFor(user('ADMIN')).map((i) => i.to)).toContain('/admin');
   });
 
-  it('po zalogowaniu: przewoźnik → panel przewoźnika, ochrona → brama, dyspozytor → panel', () => {
-    expect(homeFor(user('CARRIER'))).toBe('/przewoznik');
+  it('po zalogowaniu: przewoźnik → rezerwacja, ochrona → brama, dyspozytor → panel', () => {
+    expect(homeFor(user('CARRIER'))).toBe('/rezerwacja');
     expect(homeFor(user('GATE'))).toBe('/brama');
     expect(homeFor(user('DISPATCHER'))).toBe('/panel');
   });

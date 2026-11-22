@@ -1,7 +1,7 @@
 import {
   type AppointmentType,
-  type GuestUpdateAppointmentRequest,
-  guestUpdateAppointmentRequestSchema,
+  type CarrierUpdateAppointmentRequest,
+  carrierUpdateAppointmentRequestSchema,
   splitVinText,
 } from '@yardslot/shared';
 import { useMutation } from '@tanstack/react-query';
@@ -13,9 +13,9 @@ import { Field, Input } from '../../components/ui/Field';
 import { useToast } from '../../components/ui/toast-context';
 import { pl } from '../../i18n/pl';
 import { VinListField } from '../booking/VinListField';
-import styles from './ManagePage.module.scss';
+import styles from './SelfService.module.scss';
 
-/** Pola awizacji edytowane w tym formularzu (gość przez link, przewoźnik w panelu). */
+/** Pola awizacji edytowane w tym formularzu (szuflada awizacji w panelu przewoźnika). */
 export interface EditableDetails {
   referenceNumber: string;
   type: AppointmentType;
@@ -55,8 +55,8 @@ function defaults(a: EditableDetails): FormValues {
 }
 
 /** Tylko zmienione pola; puste pole opcjonalne = wyczyszczenie (`null`). */
-function diff(start: FormValues, v: FormValues): GuestUpdateAppointmentRequest {
-  const body: GuestUpdateAppointmentRequest = {};
+function diff(start: FormValues, v: FormValues): CarrierUpdateAppointmentRequest {
+  const body: CarrierUpdateAppointmentRequest = {};
   const nullable = (s: string) => (s.trim() === '' ? null : s.trim());
   if (v.vinText !== start.vinText) body.vins = splitVinText(v.vinText);
   if (v.truckPlate !== start.truckPlate) body.truckPlate = v.truckPlate;
@@ -70,11 +70,11 @@ function diff(start: FormValues, v: FormValues): GuestUpdateAppointmentRequest {
 export function DetailsForm({
   appointment,
   save,
-  vinsHint = pl.manage.vinsHint,
+  vinsHint = pl.selfService.vinsHint,
 }: {
   appointment: EditableDetails;
-  /** Zapis zmian (link gościa albo panel przewoźnika) – zwraca awizację po zmianie. */
-  save: (body: GuestUpdateAppointmentRequest) => Promise<EditableDetails>;
+  /** Zapis zmian (API przewoźnika) – zwraca awizację po zmianie. */
+  save: (body: CarrierUpdateAppointmentRequest) => Promise<EditableDetails>;
   vinsHint?: string;
 }) {
   const start = defaults(appointment);
@@ -90,10 +90,13 @@ export function DetailsForm({
   } = useForm<FormValues>({ defaultValues: start });
   const vinText = useWatch({ control, name: 'vinText' });
 
-  const onSubmit = handleSubmit((values) => {
+  // Zapis przez `mutateAsync` + await, nie callbacki `mutate()`: po zapisie szuflada odświeża
+  // awizację i montuje formularz od nowa (`key` = updatedAt) – callbacki `mutate()` odmontowanego
+  // komponentu TanStack Query już nie wywołuje (komunikat o zapisie by przepadł).
+  const onSubmit = handleSubmit(async (values) => {
     const body = diff(start, values);
     if (Object.keys(body).length === 0) return;
-    const parsed = guestUpdateAppointmentRequestSchema.safeParse(body);
+    const parsed = carrierUpdateAppointmentRequestSchema.safeParse(body);
     if (!parsed.success) {
       for (const issue of parsed.error.issues) {
         const name = FIELD_FOR_PATH[String(issue.path[0])];
@@ -101,25 +104,23 @@ export function DetailsForm({
       }
       return;
     }
-    update.mutate(parsed.data, {
-      onSuccess: (data) => {
-        reset(defaults(data));
-        toast.show({ title: pl.manage.detailsSaved, description: data.referenceNumber });
-      },
-      onError: (error) => {
-        for (const issue of fieldIssues(error)) {
-          const name = FIELD_FOR_PATH[issue.path];
-          if (name) setError(name, { message: issue.message });
-        }
-      },
-    });
+    try {
+      const data = await update.mutateAsync(parsed.data);
+      reset(defaults(data));
+      toast.show({ title: pl.selfService.detailsSaved, description: data.referenceNumber });
+    } catch (error) {
+      for (const issue of fieldIssues(error)) {
+        const name = FIELD_FOR_PATH[issue.path];
+        if (name) setError(name, { message: issue.message });
+      }
+    }
   });
 
   const serverError = update.isError && fieldIssues(update.error).length === 0;
 
   return (
     <form className={styles.form} onSubmit={(e) => void onSubmit(e)} noValidate>
-      <p className={styles.muted}>{pl.manage.detailsHint}</p>
+      <p className={styles.muted}>{pl.selfService.detailsHint}</p>
       {serverError && <Alert tone="danger" role="alert" title={update.error.message} />}
       <VinListField
         value={vinText}
@@ -145,7 +146,7 @@ export function DetailsForm({
       </div>
       <div className={styles.sectionActions}>
         <Button type="submit" variant="primary" loading={update.isPending} disabled={!isDirty}>
-          {pl.manage.saveDetails}
+          {pl.selfService.saveDetails}
         </Button>
       </div>
     </form>
