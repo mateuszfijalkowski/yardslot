@@ -9,6 +9,8 @@ import { deviceIndex, loginAs, nextStep } from './helpers.js';
 test('przewoźnik: rezerwacja z zapisaną lawetą → potwierdzona w panelu', async ({
   page,
 }, testInfo) => {
+  // Logowanie + kalendarz + 5 kroków formularza: w WebKit na CI potrafi przekroczyć 30 s.
+  test.slow();
   await loginAs(page, 'przewoznik1@example.com');
   await page.goto('/przewoznik');
   await expect(page.getByRole('heading', { level: 1, name: 'Moje awizacje' })).toBeVisible();

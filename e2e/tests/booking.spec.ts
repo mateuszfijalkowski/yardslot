@@ -6,6 +6,8 @@ import { deviceIndex, loginAs, nextStep } from './helpers.js';
  * Rezerwuje przewoźnik z kontem (ADR 0015); każde urządzenie bierze inną godzinę.
  */
 test('przewoźnik: kalendarz → 5 kroków → potwierdzenie z kodem QR', async ({ page }, testInfo) => {
+  // Logowanie + kalendarz + 5 kroków formularza: w WebKit na CI potrafi przekroczyć 30 s.
+  test.slow();
   await loginAs(page, 'przewoznik2@example.com');
   // Strona startowa przewoźnika: kalendarz dostępności.
   await expect(page).toHaveURL(/\/rezerwacja(\?|$)/);
