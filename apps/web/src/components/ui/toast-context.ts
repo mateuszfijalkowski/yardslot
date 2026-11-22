@@ -20,3 +20,12 @@ export function useToast(): ToastApi {
   if (!ctx) throw new Error('useToast wymaga <ToastProvider>');
   return ctx;
 }
+
+/**
+ * Rejestracja „gniazda” na powiadomienia w otwartym oknie modalnym. Natywny `<dialog>` z
+ * `showModal()` leży w warstwie top layer i zasłania (oraz wyłącza z dostępności) resztę strony –
+ * powiadomienie poza oknem byłoby niewidoczne. Zwraca funkcję wyrejestrowania.
+ */
+export type RegisterToastOutlet = (node: HTMLElement) => () => void;
+
+export const ToastOutletContext = createContext<RegisterToastOutlet | null>(null);

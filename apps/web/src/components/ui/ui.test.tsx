@@ -268,4 +268,29 @@ describe('Toast', () => {
     expect(within(region).queryByText('Zapisano')).not.toBeInTheDocument();
     vi.useRealTimers();
   });
+
+  it('przy otwartym oknie modalnym komunikat trafia do okna (inaczej zasłania go top layer)', async () => {
+    function InDialog() {
+      const [open, setOpen] = useState(true);
+      return (
+        <Modal open={open} onClose={() => setOpen(false)} title="Szczegóły">
+          <Trigger />
+        </Modal>
+      );
+    }
+    render(
+      <ToastProvider>
+        <InDialog />
+      </ToastProvider>,
+    );
+    const dialog = screen.getByRole('dialog', { name: 'Szczegóły' });
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Pokaż' }));
+    const outlet = within(dialog).getByRole('region', { name: pl.ui.notifications });
+    expect(within(outlet).getByText('Zapisano')).toBeInTheDocument();
+
+    // Po zamknięciu okna komunikat wraca do regionu strony.
+    await userEvent.click(within(dialog).getByRole('button', { name: pl.ui.close }));
+    const page = screen.getByRole('region', { name: pl.ui.notifications });
+    expect(within(page).getByText('Zapisano')).toBeInTheDocument();
+  });
 });

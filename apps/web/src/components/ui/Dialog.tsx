@@ -3,6 +3,7 @@ import { pl } from '../../i18n/pl';
 import { IconButton } from './Button';
 import { cx } from './cx';
 import styles from './Dialog.module.scss';
+import { ToastOutlet } from './ToastProvider';
 
 interface DialogBaseProps {
   open: boolean;
@@ -94,6 +95,7 @@ function DialogBase({
           {footer && <footer className={styles.footer}>{footer}</footer>}
         </div>
       )}
+      {open && <ToastOutlet />}
     </dialog>
   );
 }
