@@ -1,6 +1,6 @@
 # ADR 0013: Odświeżanie na żywo – Server-Sent Events i Redis pub/sub
 
-- Status: zaakceptowana
+- Status: zaakceptowana; kanał dostępności za logowaniem (`/availability/events`) – ADR 0015
 - Data: 2026-11-22
 
 ## Kontekst

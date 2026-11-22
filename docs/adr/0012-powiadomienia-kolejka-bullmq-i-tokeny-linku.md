@@ -1,6 +1,6 @@
 # ADR 0012: Powiadomienia – zdarzenia domenowe, kolejka BullMQ i tokeny linku zarządzania
 
-- Status: zaakceptowana
+- Status: zaakceptowana; token linku zarządzania (gość) wycofany w ADR 0015 – maile linkują do panelu przewoźnika
 - Data: 2026-11-21
 
 ## Kontekst

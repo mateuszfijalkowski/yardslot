@@ -1,6 +1,6 @@
 # ADR 0014: Zadania cykliczne w BullMQ (przypomnienia, no-show, RODO, OCP)
 
-- Status: zaakceptowana
+- Status: zaakceptowana; anonimizacja obejmuje dane osobowe wszystkich awizacji (`anonymize-personal-data`, `personalDataRetentionDays`) – ADR 0015
 - Data: 2026-11-22
 
 ## Kontekst

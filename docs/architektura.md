@@ -6,7 +6,6 @@
 
 ```mermaid
 flowchart LR
-  guest["Gość / przewoźnik bez konta<br/>(rezerwacja przez formularz)"]
   carrier["Przewoźnik z kontem<br/>(CARRIER)"]
   dispatcher["Dyspozytor<br/>(DISPATCHER)"]
   gate["Ochrona / brama<br/>(GATE, tablet/telefon)"]
@@ -16,8 +15,7 @@ flowchart LR
   mail[["Serwer SMTP<br/>(dev: Mailpit)"]]
   phone[["Kalendarz w telefonie<br/>(.ics)"]]
 
-  guest -->|rezerwuje, zarządza linkiem| ys
-  carrier -->|rezerwuje, historia, kierowcy| ys
+  carrier -->|rezerwuje (tylko z kontem – ADR 0015), historia, kierowcy| ys
   dispatcher -->|weryfikuje, przekłada, notatki| ys
   gate -->|check-in QR, check-out, no-show| ys
   admin -->|konfiguracja placu, firmy, OCP| ys
@@ -78,8 +76,8 @@ dokumentację OpenAPI (ADR 0002, 0006).
 
 ```mermaid
 stateDiagram-v2
-  [*] --> PENDING_VERIFICATION: gość rezerwuje
-  [*] --> CONFIRMED: zweryfikowany przewoźnik<br/>(firma aktywna, umowa i OCP ważne)
+  [*] --> CONFIRMED: przewoźnik rezerwuje<br/>(firma aktywna, umowa i OCP ważne)
+  [*] --> PENDING_VERIFICATION: jw., gdy plac wymaga<br/>zatwierdzenia (requireDispatcherApproval)
   PENDING_VERIFICATION --> CONFIRMED: approve (dyspozytor)
   PENDING_VERIFICATION --> REJECTED: reject (powód wymagany)
   PENDING_VERIFICATION --> CANCELLED: cancel
@@ -205,8 +203,8 @@ sequenceDiagram
   participant DB as PostgreSQL
 
   par równolegle
-    A->>API: POST /public/appointments (10:00)
-    B->>API: POST /public/appointments (10:00)
+    A->>API: POST /carrier/appointments (10:00)
+    B->>API: POST /carrier/appointments (10:00)
   end
   API->>DB: BEGIN (A)
   API->>DB: pg_advisory_xact_lock(hash("plac:2026-12-02")) (A)
