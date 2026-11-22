@@ -74,4 +74,4 @@ Stan na E5 (po ADR 0015).
 | POST             | `/appointments/:id/remove-vehicle`               | laweta nie zabrała auta (VIN, powód)                                    | GATE, DISPATCHER      | ✅ E4    |
 | GET              | `/appointments/export.csv`                       | eksport CSV (filtry listy, `;`, BOM)                                    | DISPATCHER            | ✅ E4    |
 | GET              | `/availability/events` · `/staff/events`         | SSE (ADR 0013, 0015)                                                    | zalogowany / personel | ✅ E4    |
-| GET              | `/stats/*`                                       | statystyki                                                              | ADMIN                 | E5       |
+| GET              | `/stats/summary?from&to`                         | statystyki placu (agregaty SQL, cache Redis – ADR 0016)                 | DISPATCHER, ADMIN     | ✅ E5    |
