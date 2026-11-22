@@ -121,36 +121,54 @@ export function evaluateStart(
   vehicleCount: number,
   ctx: AvailabilityContext,
 ): StartEvaluation {
+  return dayEvaluator(localDateOf(start, ctx.rules.timezone), vehicleCount, ctx)(start);
+}
+
+/**
+ * Ocena startów jednego dnia lokalnego. Wszystko, co zależy tylko od dnia (okno godzin pracy,
+ * horyzont, próg wyprzedzenia, blokady i awizacje nachodzące na okno), liczone raz – dla każdego
+ * startu zostają porównania liczb. Konwersje stref czasowych (`Intl`) były najdroższą częścią
+ * silnika: dla 30 dni × ~64 startów liczyły się tysiące razy (test obciążeniowy E5).
+ */
+function dayEvaluator(
+  localDate: string,
+  vehicleCount: number,
+  ctx: AvailabilityContext,
+): (start: Date) => StartEvaluation {
   const { rules } = ctx;
-  const duration = handlingMinutes(rules, vehicleCount);
-  const end = new Date(start.getTime() + duration * MINUTE);
-  const fail = (reason: SlotUnavailableReason): StartEvaluation => ({ ok: false, reason, end });
-
-  if (vehicleCount > rules.maxVehiclesPerAppointment) {
-    return fail(SlotUnavailableReason.TOO_MANY_VEHICLES);
-  }
-  if (start.getTime() < ctx.now.getTime() + rules.minLeadTimeHours * 60 * MINUTE) {
-    return fail(SlotUnavailableReason.IN_PAST_OR_TOO_SOON);
-  }
-  const localDate = localDateOf(start, rules.timezone);
-  if (localDate > lastBookableDate(ctx)) return fail(SlotUnavailableReason.BEYOND_HORIZON);
-
+  const durationMs = handlingMinutes(rules, vehicleCount) * MINUTE;
+  const minStart = ctx.now.getTime() + rules.minLeadTimeHours * 60 * MINUTE;
+  const beyondHorizon = localDate > lastBookableDate(ctx);
   const window = operatingWindow(localDate, ctx);
-  if (!window || start < window.start || end > window.end) {
-    return fail(SlotUnavailableReason.OUTSIDE_OPERATING_HOURS);
-  }
-  const offsetMinutes = (start.getTime() - window.start.getTime()) / MINUTE;
-  if (!Number.isInteger(offsetMinutes) || offsetMinutes % rules.slotGranularityMinutes !== 0) {
-    return fail(SlotUnavailableReason.OFF_GRID);
-  }
+  const closures = window ? ctx.closures.filter((c) => overlaps(c, window)) : [];
+  const appointments = window ? ctx.appointments.filter((a) => overlaps(a, window)) : [];
+  const step = rules.slotGranularityMinutes * MINUTE;
 
-  const interval = { start, end };
-  if (ctx.closures.some((c) => overlaps(c, interval))) return fail(SlotUnavailableReason.CLOSURE);
+  return (start) => {
+    const end = new Date(start.getTime() + durationMs);
+    const fail = (reason: SlotUnavailableReason): StartEvaluation => ({ ok: false, reason, end });
 
-  if (rules.maxConcurrentTrucks === null) return { ok: true, start, end, remainingCapacity: null };
-  const peak = peakConcurrency(ctx.appointments, interval);
-  if (peak >= rules.maxConcurrentTrucks) return fail(SlotUnavailableReason.CAPACITY);
-  return { ok: true, start, end, remainingCapacity: rules.maxConcurrentTrucks - peak };
+    if (vehicleCount > rules.maxVehiclesPerAppointment) {
+      return fail(SlotUnavailableReason.TOO_MANY_VEHICLES);
+    }
+    if (start.getTime() < minStart) return fail(SlotUnavailableReason.IN_PAST_OR_TOO_SOON);
+    if (beyondHorizon) return fail(SlotUnavailableReason.BEYOND_HORIZON);
+    if (!window || start < window.start || end > window.end) {
+      return fail(SlotUnavailableReason.OUTSIDE_OPERATING_HOURS);
+    }
+    if ((start.getTime() - window.start.getTime()) % step !== 0) {
+      return fail(SlotUnavailableReason.OFF_GRID);
+    }
+
+    const interval = { start, end };
+    if (closures.some((c) => overlaps(c, interval))) return fail(SlotUnavailableReason.CLOSURE);
+
+    if (rules.maxConcurrentTrucks === null)
+      return { ok: true, start, end, remainingCapacity: null };
+    const peak = peakConcurrency(appointments, interval);
+    if (peak >= rules.maxConcurrentTrucks) return fail(SlotUnavailableReason.CAPACITY);
+    return { ok: true, start, end, remainingCapacity: rules.maxConcurrentTrucks - peak };
+  };
 }
 
 /** Wszystkie kandydaty na start w danym dniu (siatka od otwarcia, przedział mieści się w oknie). */
@@ -177,8 +195,9 @@ export function daySlots(
   ctx: AvailabilityContext,
 ): SlotCandidate[] {
   const slots: SlotCandidate[] = [];
+  const evaluate = dayEvaluator(localDate, vehicleCount, ctx);
   for (const start of candidateStarts(localDate, vehicleCount, ctx)) {
-    const result = evaluateStart(start, vehicleCount, ctx);
+    const result = evaluate(start);
     if (result.ok) {
       slots.push({
         start: result.start,
