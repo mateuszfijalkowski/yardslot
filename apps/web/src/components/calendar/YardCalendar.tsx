@@ -8,15 +8,18 @@ import timeGridPlugin from '@fullcalendar/react/timegrid';
 import '@fullcalendar/react/skeleton.css';
 import '@fullcalendar/react/themes/classic/theme.css';
 import type { OccupancyLevel } from '@yardslot/shared';
+import { useState } from 'react';
 import type { Tone } from '../../domain/status-ui';
+import { PHONE_QUERY, useMediaQuery } from '../../hooks/useMediaQuery';
 import { pl } from '../../i18n/pl';
-import { localDate } from '../../lib/time';
+import { formatDateLong, formatTime, localDate } from '../../lib/time';
 import { Icon } from '../icons/Icon';
 import type { IconName } from '../icons/names';
 import { OccupancyBadge } from '../ui/Badge';
-import { IconButton } from '../ui/Button';
+import { Button, IconButton } from '../ui/Button';
 import { SegmentedControl } from '../ui/Choice';
 import { cx } from '../ui/cx';
+import { Modal } from '../ui/Dialog';
 import styles from './YardCalendar.module.scss';
 
 export type CalendarView = 'day' | 'week' | 'month' | 'list';
@@ -105,7 +108,8 @@ export interface YardCalendarProps {
 
 /**
  * Kalendarz placu na FullCalendar 7 z własnym, kompaktowym paskiem narzędzi (ten sam na telefonie
- * i desktopie) i kolorami z tokenów Sygnału.
+ * i desktopie) i kolorami z tokenów Sygnału. „+X więcej” w widoku miesiąca otwiera okno z pełną
+ * listą zdarzeń dnia (domyślny dymek FullCalendar był za mały i nieczytelny).
  */
 export function YardCalendar({
   view,
@@ -127,6 +131,22 @@ export function YardCalendar({
   label,
 }: YardCalendarProps) {
   const controller = useCalendarController();
+  // Telefon: kolumny miesiąca są za wąskie na bloki zdarzeń – w komórce sam licznik (otwiera okno).
+  const isPhone = useMediaQuery(PHONE_QUERY);
+  /** Dzień, którego wszystkie zdarzenia pokazuje okno „+X więcej” (YYYY-MM-DD). */
+  const [moreDate, setMoreDate] = useState<string | null>(null);
+  const moreItems = moreDate
+    ? items
+        .filter((item) => localDate(item.start, timeZone) === moreDate)
+        .sort((a, b) => a.start.localeCompare(b.start))
+    : [];
+
+  const openDayView = (date: string) => {
+    setMoreDate(null);
+    controller.gotoDate(date);
+    controller.changeView(FC_VIEW.day);
+    onViewChange('day');
+  };
 
   const events: EventInput[] = items.map((item) => ({
     id: item.id,
@@ -197,7 +217,14 @@ export function YardCalendar({
         expandRows={!fillHeight}
         // Zdarzenia równoległe obok siebie (nie nachodzą na siebie) – czytelniej przy kilku lawetach naraz.
         slotEventOverlap={false}
-        dayMaxEvents={3}
+        dayMaxEvents={isPhone ? 0 : 3}
+        moreLinkContent={(info) =>
+          isPhone ? <span className={styles.dayCount}>{info.num}</span> : info.longText
+        }
+        moreLinkHint={(num) => pl.calendarView.moreHint(num)}
+        moreLinkClick={(info) => {
+          setMoreDate(localDate(info.date, timeZone));
+        }}
         // Zdarzenia zawsze jako bloki w kolorze statusu (bez kropek widoku miesiąca).
         eventDisplay="block"
         // Tylko godzina startu – więcej miejsca na rejestrację w wąskich kolumnach tygodnia.
@@ -230,6 +257,8 @@ export function YardCalendar({
             item && styles[item.tone],
             item?.variant && styles[item.variant],
             onItemClick && styles.clickable,
+            // Siatka miesiąca: wysokość bloku z treści (w widoku dnia/tygodnia – z czasu trwania).
+            info.view.type.startsWith('dayGrid') && styles.dayGridEvent,
           );
         }}
         eventContent={(info) => {
@@ -280,6 +309,68 @@ export function YardCalendar({
           eventDrop: (info) => onItemDrop(info.event.id, info.event.startStr, info.revert),
         })}
       />
+
+      <Modal
+        open={moreDate !== null}
+        onClose={() => setMoreDate(null)}
+        title={moreDate ? formatDateLong(moreDate) : ''}
+        description={pl.calendarView.dayEvents(moreItems.length)}
+        footer={
+          <>
+            <Button onClick={() => setMoreDate(null)}>{pl.ui.close}</Button>
+            {views.includes('day') && moreDate && (
+              <Button variant="primary" iconStart="viewDay" onClick={() => openDayView(moreDate)}>
+                {pl.calendarView.openDay}
+              </Button>
+            )}
+          </>
+        }
+      >
+        <ul className={styles.moreList}>
+          {moreItems.map((item) => {
+            const content = (
+              <>
+                <span className={styles.moreTime}>{formatTime(item.start, timeZone)}</span>
+                <span className={styles.moreText}>
+                  <span className={cx(styles.eventTitle, item.monoTitle && styles.mono)}>
+                    {item.title}
+                  </span>
+                  {item.subtitle && <span className={styles.moreSubtitle}>{item.subtitle}</span>}
+                </span>
+                {item.icon && (
+                  <span className={styles.moreStatus}>
+                    <Icon name={item.icon} size={16} />
+                    {item.iconLabel}
+                  </span>
+                )}
+              </>
+            );
+            const className = cx(
+              styles.moreItem,
+              styles[item.tone],
+              item.variant && styles[item.variant],
+            );
+            return (
+              <li key={item.id}>
+                {onItemClick ? (
+                  <button
+                    type="button"
+                    className={className}
+                    onClick={() => {
+                      setMoreDate(null);
+                      onItemClick(item.id);
+                    }}
+                  >
+                    {content}
+                  </button>
+                ) : (
+                  <div className={className}>{content}</div>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </Modal>
     </section>
   );
 }

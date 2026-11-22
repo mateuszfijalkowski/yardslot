@@ -125,11 +125,104 @@
   box-shadow: 0 0 0 1px color-mix(in srgb, var(--event-solid) 35%, transparent);
 }
 
+// W siatce miesiąca wysokość wynika z treści – pełna izolacja rozmiaru (size) ściskała blok do zera.
+.dayGridEvent {
+  container-type: inline-size;
+  min-height: 1.5rem;
+}
+
 @each $tone in success, warning, danger, neutral, info, inactive {
   .#{$tone} {
     --event-bg: var(--color-#{$tone}-bg);
     --event-text: var(--color-#{$tone}-text);
     --event-solid: var(--color-#{$tone}-solid);
+  }
+}
+
+// Dymek FullCalendar dla „+X więcej” jest ukryty – zamiast niego nasze okno (Modal) z pełną listą.
+// FullCalendar otwiera dymek zawsze, gdy moreLinkClick nie zwraca nazwy widoku; renderuje go poza
+// kontenerem kalendarza, stąd selektor globalny (tylko elementy FullCalendar z role=dialog).
+:global([role='dialog'][class*='fc-classic']) {
+  display: none !important;
+}
+
+// Telefon, widok miesiąca: liczba awizacji dnia zamiast nieczytelnych, uciętych bloków.
+.dayCount {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  min-height: 1.75rem;
+  border-radius: var(--radius-sm);
+  background: var(--color-info-bg);
+  color: var(--color-info-text);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+// Okno „+X więcej”: pełna lista zdarzeń dnia w kolorach statusów (pasek + tło + ikona z etykietą).
+.moreList {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.moreItem {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--touch-min);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  border-left: 5px solid var(--event-solid);
+  border-radius: var(--radius-sm);
+  background: var(--event-bg);
+  color: var(--event-text);
+  font: inherit;
+  text-align: left;
+
+  &:is(button) {
+    cursor: pointer;
+
+    &:hover {
+      filter: brightness(0.97);
+    }
+  }
+}
+
+.moreTime {
+  font-variant-numeric: tabular-nums;
+  font-weight: 700;
+}
+
+.moreText {
+  display: grid;
+  min-width: 0;
+
+  > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+}
+
+.moreSubtitle {
+  font-size: var(--text-sm);
+}
+
+.moreStatus {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  white-space: nowrap;
+
+  @include until($bp-tablet) {
+    display: none; // na telefonie status widać po kolorze, ikonie w kalendarzu i w szczegółach
   }
 }
 

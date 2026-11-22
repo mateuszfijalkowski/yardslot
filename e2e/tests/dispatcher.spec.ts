@@ -39,3 +39,20 @@ test('gość nie wejdzie do panelu – przekierowanie do logowania', async ({ pa
   await expect(page).toHaveURL(/\/logowanie\?next=%2Fpanel%2Fawizacje/);
   await expect(page.getByRole('heading', { level: 1, name: 'Logowanie' })).toBeVisible();
 });
+
+test('kalendarz miesiąca: „+X więcej” otwiera okno z listą awizacji dnia', async ({ page }) => {
+  await loginAs(page, 'dyspozytor@yardslot.test');
+  const views = page.getByRole('group', { name: 'Widok kalendarza' });
+  const view = (name: string) => views.locator('label', { has: page.getByRole('radio', { name }) });
+  await view('Miesiąc').click();
+  // Na telefonie link pokazuje samą liczbę – opis jest w atrybucie title.
+  await page
+    .getByTitle(/tego dnia/)
+    .first()
+    .click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText(/awizacj\S* w tym dniu/)).toBeVisible();
+  expect(await dialog.getByRole('listitem').count()).toBeGreaterThan(3);
+  await dialog.getByRole('button', { name: 'Pokaż widok dnia' }).click();
+  await expect(views.getByRole('radio', { name: 'Dzień', exact: true })).toBeChecked();
+});

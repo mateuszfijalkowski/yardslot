@@ -79,6 +79,10 @@ export const pl = {
     today: 'Dziś',
     previous: 'Poprzedni okres',
     next: 'Następny okres',
+    dayEvents: (n: number) => `${n} ${plural(n, ['awizacja', 'awizacje', 'awizacji'])} w tym dniu`,
+    openDay: 'Pokaż widok dnia',
+    moreHint: (n: number) =>
+      `Pokaż ${n} ${plural(n, ['awizację', 'awizacje', 'awizacji'])} tego dnia`,
   },
   theme: {
     label: 'Motyw',
