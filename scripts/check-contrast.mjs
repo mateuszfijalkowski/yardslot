@@ -79,6 +79,7 @@ const PAIRS = [
   ['infoSolid', 'surface', 3, 'wypełnienie/ikona informacyjna', true],
   ['inactiveSolid', 'surface', 3, 'wypełnienie/ikona „anulowana”', true],
   ['inactiveSolid', 'inactiveBg', 3, 'pasek zdarzenia „anulowana” / tło etykiety', true],
+  ['text', 'todayBg', 4.5, 'tekst w dniu dzisiejszym (kalendarz)', true],
   ['chart1', 'surface', 3, 'wykres: seria 1 / karta', true],
   ['chart2', 'surface', 3, 'wykres: seria 2 / karta', true],
   ['chartSeq', 'surface', 3, 'wykres: najwyższy poziom skali / karta', true],

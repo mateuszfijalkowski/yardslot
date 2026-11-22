@@ -40,6 +40,7 @@
   --color-chart-good: #0ca30c;
   --color-chart-warning: #fab219;
   --color-chart-critical: #d03b3b;
+  --color-today-bg: #fff6d9;
 }
 
 @mixin theme-dark {
@@ -81,4 +82,5 @@
   --color-chart-good: #0ca30c;
   --color-chart-warning: #fab219;
   --color-chart-critical: #d03b3b;
+  --color-today-bg: #29271f;
 }

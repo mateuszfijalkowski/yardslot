@@ -1,5 +1,5 @@
 {
-  "$comment": "Paleta kierunku „Sygnał” (wybrany 21.11.2026). Jedyne źródło kolorów aplikacji: `pnpm tokens` generuje z niego _theme.generated.scss, `pnpm tokens:check` sprawdza aktualność pliku i kontrast WCAG 2.2 AA. Tony: success = wolne/potwierdzone, warning = ograniczone/do weryfikacji, danger = pełne/błąd, neutral = zamknięte/zakończone, info = informacja/potwierdzona, inactive (fiolet) = anulowana. Wykresy: chart1/chart2 = serie (dostawa/odbiór, słupki jednej serii), chartSeq = skala sekwencyjna, chartGood/Warning/Critical = punktualność (zawsze z ikoną i etykietą; chartWarning na jasnym tle < 3:1 celowo).",
+  "$comment": "Paleta kierunku „Sygnał” (wybrany 21.11.2026). Jedyne źródło kolorów aplikacji: `pnpm tokens` generuje z niego _theme.generated.scss, `pnpm tokens:check` sprawdza aktualność pliku i kontrast WCAG 2.2 AA. Tony: success = wolne/potwierdzone, warning = ograniczone/do weryfikacji, danger = pełne/błąd, neutral = zamknięte/zakończone, info = informacja/potwierdzona, inactive (fiolet) = anulowana. Wykresy: chart1/chart2 = serie (dostawa/odbiór, słupki jednej serii), chartSeq = skala sekwencyjna, chartGood/Warning/Critical = punktualność (zawsze z ikoną i etykietą; chartWarning na jasnym tle < 3:1 celowo). todayBg = podświetlenie dzisiejszego dnia w kalendarzach (w ciemnym motywie słabsze niż w jasnym – ta sama domieszka żółtego wyglądała tam mętnie).",
   "name": "Sygnał",
   "fonts": {
     "ui": "Barlow",
@@ -43,7 +43,8 @@
     "chartSeq": "#1C5CAB",
     "chartGood": "#0CA30C",
     "chartWarning": "#FAB219",
-    "chartCritical": "#D03B3B"
+    "chartCritical": "#D03B3B",
+    "todayBg": "#FFF6D9"
   },
   "dark": {
     "bg": "#121314",
@@ -82,6 +83,7 @@
     "chartSeq": "#6DA7EC",
     "chartGood": "#0CA30C",
     "chartWarning": "#FAB219",
-    "chartCritical": "#D03B3B"
+    "chartCritical": "#D03B3B",
+    "todayBg": "#29271F"
   }
 }

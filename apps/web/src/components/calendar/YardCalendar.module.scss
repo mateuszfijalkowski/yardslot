@@ -17,7 +17,7 @@
   --fc-classic-background-event-opacity: 18%;
   --fc-classic-background-event-foreground-opacity: 60%;
   --fc-classic-highlight: color-mix(in srgb, var(--color-focus) 18%, transparent);
-  --fc-classic-today: color-mix(in srgb, var(--color-primary) 16%, transparent);
+  --fc-classic-today: var(--color-today-bg);
   --fc-classic-now: var(--color-danger-solid);
   --fc-classic-small-dot-width: 8px;
   --fc-classic-large-dot-width: 10px;
