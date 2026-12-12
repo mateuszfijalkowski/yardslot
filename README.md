@@ -16,26 +16,68 @@ booking the same slot at the same moment cannot both get it.
 
 ## What it does
 
-| Role              | What they can do                                                                                                                                                                            |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Carrier**       | Sees availability by day, week or month and books a delivery or pickup in five steps, with VIN validation. Manages their bookings, fleet and company details.                               |
-| **Dispatcher**    | Works from a yard calendar where bookings are moved by drag and drop, plus a verification queue, a filterable list, booking details with internal notes and change history, and CSV export. |
-| **Gate**          | Checks trucks in by code or by scanning the QR code from the confirmation email, records departures and marks vehicles that were not taken. Built for a phone or tablet outdoors.           |
-| **Administrator** | Sets opening hours, capacity, handling times and blocked periods, manages user and carrier accounts, and browses the audit log.                                                             |
+### Carrier
 
-Also:
+- **Availability calendar.** Day, week and month views mark each day as free, limited, full or closed for the
+  chosen number of cars, and list the exact start times that still fit.
+- **Five-step booking.** Choose the time, the truck and driver, the document and VINs (validated as you type),
+  then contact details and notes, and confirm on a summary page.
+- **Own bookings.** Carriers can filter and sort their bookings, reschedule or cancel them until the yard's change
+  deadline, and add any of them to their calendar.
+- **Fleet and drivers.** Trucks and drivers are saved, so the next booking takes a few clicks.
+- **Company status.** A page shows the contract, insurance (OCP) and any warning or block on the account.
+
+### Dispatcher
+
+- **Yard calendar.** Day, week and month views. A booking is moved by drag and drop, and the server checks the
+  new time before saving it.
+- **Verification queue.** New bookings are approved or rejected from here. A rejection needs a reason.
+- **Booking list.** Search by number, plate, VIN, document or company, filter by status, type, carrier and
+  dates, and export the result to CSV.
+- **Booking details.** Each booking can be edited or cancelled with a reason. It has internal notes for staff and
+  a full history of who changed what, when and why. A car the truck did not take can be removed.
+- **Statistics.** Bookings per day, a heat map of yard load, punctuality, booking lead time and the most active
+  carriers, for the last 7, 30 or 90 days or the next 14. The charts are drawn without a chart library, and
+  each one can also be shown as a table.
+
+### Gate
+
+- **Check-in.** A truck enters by the code from its confirmation, typed in or scanned as a QR code with the
+  device's camera. Check-in works only on the booking's day, and a truck past the late tolerance is flagged.
+- **Today's trucks.** The gate sees who is still expected, who is on the yard and everyone for the day, and can
+  search by plate, booking number or code.
+- **Departures and no-shows.** It records departures and marks trucks that did not come, once the tolerance has
+  passed. The layout is built for a phone or tablet used outdoors.
+
+### Administrator
+
+- **Yard rules.** They live in the database, not in the code:
+  - opening hours for each day of the week;
+  - how many trucks fit at once, base handling time plus minutes per car, and slot length;
+  - the most cars per booking, how far ahead and how late one can be made, and the change deadline;
+  - late tolerance, when a truck counts as a no-show, and how long personal data is kept;
+  - whether every booking needs a dispatcher's approval.
+- **Blocked periods.** Days off or maintenance windows, with a preview of which existing bookings a new block
+  would hit.
+- **Carrier companies.** Contract and insurance dates, status, and a clear verdict on whether each company may
+  book. Tax IDs (NIP) are checked against their checksum.
+- **User accounts.** Accounts for every role. A new account gets a temporary password that must be changed at
+  first sign-in. An administrator can reset a password or unlock an account blocked after failed sign-ins.
+- **Audit log.** Sign-ins, staff and admin actions and configuration changes, with filters.
+
+### Across the app
 
 - **Carrier verification.** A booking is confirmed automatically when the carrier's contract and insurance are
-  valid. A carrier with expired documents or a suspended company is blocked. The yard can require a
-  dispatcher's approval for every booking instead.
-- **Background jobs.** They mark no-shows automatically, send arrival reminders, anonymise personal data after
-  the retention period and warn about insurance that is about to expire.
-- **Accounts.** A new account gets a temporary password, which must be changed at the first sign-in. Sign-in
-  attempts are rate-limited. Company tax IDs (NIP) and VINs are checked against their checksum and format.
-- **Live updates.** Every open calendar and list refreshes on its own when something changes.
-- **Statistics.** Bookings per day, a heat map of yard load, punctuality, booking lead time and the most active
-  carriers. The charts are drawn without a chart library, and each one can also be shown as a table.
+  valid. A carrier with expired documents or a suspended company cannot book.
+- **Background jobs.** They mark no-shows, send arrival reminders, anonymise personal data after the retention
+  period and warn about expiring insurance.
+- **Live updates.** Every open calendar, list and the gate refresh on their own when something changes. A dot
+  in the header shows the live connection, and a banner appears when the device goes offline.
+- **Ready for integrations.** Carrier verification and notifications sit behind interfaces. Checking insurance
+  with an external register, or adding SMS or webhook notifications, means adding an implementation, with no
+  change to the booking logic.
 - **Interface.** It has its own design system, light and dark themes, and layouts for desktop, tablet and phone.
+  Every view is checked for accessibility with automated tests, in both themes.
 
 ### Emails
 
@@ -79,7 +121,7 @@ booking's current state. Any SMTP server works. In development, Mailpit catches 
 | Tests                      | Vitest, Supertest, and Playwright on desktop, iPad, Pixel and iPhone with automated accessibility checks |
 | Infrastructure             | pnpm workspaces, Docker Compose, GitHub Actions                                                          |
 
-- **Sessions.** Tokens live in `httpOnly` cookies, and requests are protected against CSRF. The API is
+- **Sessions.** Tokens live in `httpOnly` cookies, and requests are protected against CSRF. Refresh tokens rotate, and reusing an old one ends the session. The API is
   rate-limited, with a stricter limit on sign-in.
 - **Validation.** One set of zod schemas validates both the forms and the API.
 - **Live updates.** Server-sent events reach every API instance through Redis pub/sub.
