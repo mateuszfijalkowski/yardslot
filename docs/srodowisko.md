@@ -137,4 +137,3 @@ rozszerzenia     12/12
 | Przeglądarki Playwright (Chromium, WebKit)  | E0B, po dodaniu `@playwright/test` | `pnpm exec playwright install chromium webkit`                                                              |
 | k6 lub autocannon (test obciążeniowy)       | E5                                 | autocannon jako devDependency (`pnpm add -D autocannon`) lub `winget install GrafanaLabs.k6` (decyzja w E5) |
 | `pnpm run doctor` (`scripts/check-env.mjs`) | ✅ E0B                             | wersje narzędzi, Docker, `.env`, porty, stan usług (`pnpm doctor` to wbudowane polecenie pnpm)              |
-

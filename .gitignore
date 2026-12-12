@@ -39,3 +39,6 @@ Thumbs.db
 # Claude Code – ustawienia lokalne
 .claude/settings.local.json
 
+
+# Zrzuty z `pnpm screenshots` (wybrane trafiają do docs/images)
+docs/screenshots/

@@ -36,10 +36,7 @@
     "db:reset": "pnpm --filter @yardslot/api db:reset",
     "db:studio": "pnpm --filter @yardslot/api db:studio",
     "prepare": "husky",
-    "screenshots": "pnpm --filter @yardslot/e2e screenshots",
-    "report": "pnpm --filter @yardslot/report report",
-    "report:diagrams": "pnpm --filter @yardslot/report diagrams",
-    "report:refs": "pnpm --filter @yardslot/report check-refs"
+    "screenshots": "pnpm --filter @yardslot/e2e screenshots"
   },
   "devDependencies": {
     "@commitlint/cli": "21.2.4",
