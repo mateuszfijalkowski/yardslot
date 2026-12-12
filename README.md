@@ -28,15 +28,35 @@ Also:
 - **Carrier verification.** A booking is confirmed automatically when the carrier's contract and insurance are
   valid. A carrier with expired documents or a suspended company is blocked. The yard can require a
   dispatcher's approval for every booking instead.
-- **Emails.** Each confirmation carries a QR code and an `.ics` calendar file. Emails also go out when a booking
-  is received, rejected, rescheduled or cancelled, and a reminder is sent 24 hours before arrival. Everything
-  goes through a queue.
-- **Background jobs.** They mark no-shows automatically, anonymise personal data after the retention period and
-  warn about insurance that is about to expire.
+- **Background jobs.** They mark no-shows automatically, send arrival reminders, anonymise personal data after
+  the retention period and warn about insurance that is about to expire.
+- **Accounts.** A new account gets a temporary password, which must be changed at the first sign-in. Sign-in
+  attempts are rate-limited. Company tax IDs (NIP) and VINs are checked against their checksum and format.
 - **Live updates.** Every open calendar and list refreshes on its own when something changes.
 - **Statistics.** Bookings per day, a heat map of yard load, punctuality, booking lead time and the most active
   carriers. The charts are drawn without a chart library, and each one can also be shown as a table.
 - **Interface.** It has its own design system, light and dark themes, and layouts for desktop, tablet and phone.
+
+### Emails
+
+The carrier hears about every step of a booking by email:
+
+- **When a booking changes.** There is an email when it is received, confirmed, rejected (with the reason),
+  rescheduled (with the previous time shown) or cancelled (with the reason).
+- **Before arrival.** A reminder goes out 24 hours before the truck is due. It is rescheduled automatically when
+  the booking moves.
+
+Each email also brings attachments and links:
+
+- **Calendar file.** The confirmation carries the QR code for the gate and an `.ics` file. Rescheduling updates
+  the same calendar entry instead of adding a new one, and carriers can download the file from their panel too.
+- **Link back.** Every email links to the booking in the carrier's panel.
+
+Administrators get a daily email listing carriers whose insurance (OCP) expires within 14 days.
+
+Emails are sent from a BullMQ queue. A failed send is retried up to six times, with growing delays. A queued
+job holds only the booking's ID, so no personal data sits in Redis. The content is built at send time from the
+booking's current state. Any SMTP server works. In development, Mailpit catches every email.
 
 <table>
   <tr>
@@ -59,7 +79,8 @@ Also:
 | Tests                      | Vitest, Supertest, and Playwright on desktop, iPad, Pixel and iPhone with automated accessibility checks |
 | Infrastructure             | pnpm workspaces, Docker Compose, GitHub Actions                                                          |
 
-- **Sessions.** Tokens live in `httpOnly` cookies, and requests are protected against CSRF.
+- **Sessions.** Tokens live in `httpOnly` cookies, and requests are protected against CSRF. The API is
+  rate-limited, with a stricter limit on sign-in.
 - **Validation.** One set of zod schemas validates both the forms and the API.
 - **Live updates.** Server-sent events reach every API instance through Redis pub/sub.
 - **Logs.** They are structured JSON and contain no personal data.
